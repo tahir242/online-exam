@@ -50,7 +50,7 @@ jobs:
           extensions: mbstring, pdo_mysql, gd, zip, intl, exif, fileinfo, curl, xml
           coverage: none
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -93,7 +93,7 @@ jobs:
           php-version: '8.4'
           coverage: none
       - run: composer audit --locked
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
       - run: npm audit --omit=dev --audit-level=high
