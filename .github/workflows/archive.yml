@@ -1,0 +1,24 @@
+name: Software Heritage archive
+
+# Asks Software Heritage to archive the repository (Save Code Now) after each release.
+# See docs/archiving.md. A failure here never affects the release.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  save:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - name: Request Save Code Now
+        run: |
+          URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
+          curl -fsS -X POST "https://archive.softwareheritage.org/api/1/origin/save/git/url/${URL}/" \
+            | tee response.json
+          echo
+          grep -q '"save_request_status"' response.json

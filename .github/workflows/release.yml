@@ -1,0 +1,52 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, gd, zip, intl
+          coverage: none
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Build production bundle
+        run: |
+          composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist --no-scripts
+          npm ci && npm run build
+          rm -rf node_modules
+          NAME="online-exam-${GITHUB_REF_NAME}"
+          git archive --format=tar --prefix="$NAME/" HEAD | tar -x
+          cp -r vendor "$NAME/"
+          cp -r public/build "$NAME/public/"
+          zip -qr "$NAME.zip" "$NAME"
+          sha256sum "$NAME.zip" > "$NAME.zip.sha256"
+
+      - name: Extract release notes from CHANGELOG.md
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          awk -v v="$VERSION" '/^## \[/{p=($0 ~ "\\[" v "\\]")} p' CHANGELOG.md | tail -n +2 > notes.md
+          [ -s notes.md ] || echo "See CHANGELOG.md" > notes.md
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          PRERELEASE=""
+          case "$GITHUB_REF_NAME" in v0.*|*-*) PRERELEASE="--prerelease";; esac
+          gh release create "$GITHUB_REF_NAME" online-exam-*.zip online-exam-*.zip.sha256 \
+            --title "$GITHUB_REF_NAME" --notes-file notes.md $PRERELEASE

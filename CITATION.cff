@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using these metadata."
+title: "Online Examination System"
+type: software
+authors:
+  - name: "Online Examination System contributors"
+repository-code: "https://github.com/tahir242/online-exam"
+license: GPL-2.0-or-later
+version: 0.1.0
+date-released: 2026-12-14
+keywords:
+  - examination
+  - assessment
+  - online exam
+  - e-assessment
+  - laravel
