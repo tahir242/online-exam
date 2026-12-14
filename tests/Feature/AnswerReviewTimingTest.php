@@ -20,7 +20,7 @@ class AnswerReviewTimingTest extends TestCase
         $this->seedRoles();
     }
 
-    private function attempt(User $student, Exam $exam, array $attributes = []): ExamAttempt
+    private function makeAttempt(User $student, Exam $exam, array $attributes = []): ExamAttempt
     {
         $reg = $this->register($student, $exam);
 
@@ -35,7 +35,7 @@ class AnswerReviewTimingTest extends TestCase
     {
         $exam = $this->makeExam(['result_policy' => 'instant']);
         $student = $this->makeUser(User::ROLE_STUDENT);
-        $attempt = $this->attempt($student, $exam);
+        $attempt = $this->makeAttempt($student, $exam);
 
         $this->actingAs($student)->get(route('student.results.show', $attempt))->assertOk()
             ->assertDontSee(route('student.results.script', $attempt))
@@ -53,8 +53,8 @@ class AnswerReviewTimingTest extends TestCase
     {
         $exam = $this->makeExam();
         $done = $this->makeUser(User::ROLE_STUDENT);
-        $attempt = $this->attempt($done, $exam);
-        $this->attempt($this->makeUser(User::ROLE_STUDENT), $exam, [
+        $attempt = $this->makeAttempt($done, $exam);
+        $this->makeAttempt($this->makeUser(User::ROLE_STUDENT), $exam, [
             'status' => 'in_progress', 'submitted_at' => null, 'result_status' => 'pending', 'published_at' => null,
             'deadline_at' => $exam->ends_at->copy()->addMinutes(20),
         ]);
@@ -72,7 +72,7 @@ class AnswerReviewTimingTest extends TestCase
         $first = $this->makeExam(['starts_at' => now()->subHours(3)], $paper);
         $later = $this->makeExam(['starts_at' => now()->addDay(), 'status' => 'draft'], $paper);
         $student = $this->makeUser(User::ROLE_STUDENT);
-        $attempt = $this->attempt($student, $first);
+        $attempt = $this->makeAttempt($student, $first);
 
         $this->actingAs($student)->get(route('student.results.script', $attempt))->assertForbidden();
 
