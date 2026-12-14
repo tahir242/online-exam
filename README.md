@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/tahir242/online-exam/actions/workflows/ci.yml/badge.svg)](https://github.com/tahir242/online-exam/actions/workflows/ci.yml)
 [![License: GPL v2+](https://img.shields.io/badge/license-GPL--2.0--or--later-blue.svg)](LICENSE)
-[![PHP 8.3+](https://img.shields.io/badge/PHP-8.3%2B-777BB4.svg)](https://www.php.net/)
+[![PHP 8.4+](https://img.shields.io/badge/PHP-8.4%2B-777BB4.svg)](https://www.php.net/)
 [![Laravel 13](https://img.shields.io/badge/Laravel-13-FF2D20.svg)](https://laravel.com/)
 [![Contributor Covenant](https://img.shields.io/badge/Contributor%20Covenant-2.1-4baaaa.svg)](CODE_OF_CONDUCT.md)
 
@@ -18,7 +18,7 @@ An open-source system for running online and on-site examinations. Staff write p
 
 **Papers are at the centre of the system.** Every question belongs to one paper. A paper moves through *Draft → Under review → Approved → Archived*. Only a draft paper that no candidate has seen can be edited; any other change makes a new version, so a delivered paper never changes.
 
-- **Stack:** Laravel 13, PHP 8.3+, MariaDB 10.6+ or MySQL 8, Blade with Livewire 4 and Alpine, Tailwind CSS 4, Vite, TipTap and KaTeX for questions, OpenSpout for Excel files. Redis and OpenID Connect sign-in are optional.
+- **Stack:** Laravel 13, PHP 8.4+, MariaDB 10.6+ or MySQL 8, Blade with Livewire 4 and Alpine, Tailwind CSS 4, Vite, TipTap and KaTeX for questions, OpenSpout for Excel files. Redis and OpenID Connect sign-in are optional.
 - **Roles:** super administrator, administrator, coordinator, examiner, invigilator and student. Permissions can be changed per role.
 - **Licence:** GPL-2.0-or-later (see [LICENSE](LICENSE) and [third-party notices](docs/third-party.md)).
 
@@ -37,7 +37,7 @@ An open-source system for running online and on-site examinations. Staff write p
 
 ## Quick start (development)
 
-Requires PHP 8.3+, Composer, Node 20+ and an empty MariaDB/MySQL database.
+Requires PHP 8.4+, Composer, Node 20+ and an empty MariaDB/MySQL database.
 
 ```bash
 composer install

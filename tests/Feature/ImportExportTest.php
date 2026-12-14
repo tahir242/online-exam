@@ -65,7 +65,10 @@ class ImportExportTest extends TestCase
         $this->assertFalse(User::where('username', 'sneaky')->first()?->hasRole(User::ROLE_SUPER_ADMIN) ?? false, 'Imports can never create super administrators.');
         $this->assertFalse(User::where('username', 'no.name')->exists());
         // 1 created, 1 skipped (existing user, "skip" chosen), 4 rejected (bad e-mail, duplicate in file, forbidden role, no name).
-        $this->assertSame(['create' => 1, 'update' => 0, 'skip' => 1, 'failed' => 4], $transfer->summary['result']);
+        // Compared without key order: MySQL JSON columns normalise key order, MariaDB keeps it.
+        $result = $transfer->summary['result'];
+        ksort($result);
+        $this->assertSame(['create' => 1, 'failed' => 4, 'skip' => 1, 'update' => 0], $result);
         $this->assertSame(4, $transfer->failed_rows);
 
         // The failed-rows workbook is a real XLSX containing the error column.

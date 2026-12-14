@@ -24,7 +24,7 @@
         "security": "https://github.com/tahir242/online-exam/security/policy"
     },
     "require": {
-        "php": "^8.3",
+        "php": "^8.4",
         "firebase/php-jwt": "^7.2",
         "laravel/framework": "^13.17",
         "laravel/tinker": "^3.0",

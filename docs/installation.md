@@ -2,11 +2,11 @@
 
 ## Requirements
 
-- PHP 8.3 or newer with the extensions `pdo_mysql`, `mbstring`, `openssl`, `gd`, `zip`, `xml`, `fileinfo`, `intl` and `curl`. `exif` is recommended so that photos taken on phones are rotated correctly.
+- PHP 8.4 or newer with the extensions `pdo_mysql`, `mbstring`, `openssl`, `gd`, `zip`, `xml`, `fileinfo`, `intl` and `curl`. `exif` is recommended so that photos taken on phones are rotated correctly.
 - MariaDB 10.6+ or MySQL 8.
 - Composer 2.
 - Node 20+ to build the front-end assets. Node is not needed at runtime.
-- A web server that runs PHP 8.3+: Apache with PHP-FPM or FastCGI, or nginx with PHP-FPM.
+- A web server that runs PHP 8.4+: Apache with PHP-FPM or FastCGI, or nginx with PHP-FPM.
 - Optional: Redis for cache, queue and sessions.
 
 ## Steps

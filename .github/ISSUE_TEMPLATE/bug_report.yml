@@ -48,7 +48,7 @@ body:
     attributes:
       label: Environment
       description: PHP version, database (MariaDB/MySQL + version), web server, OS, browser.
-      placeholder: PHP 8.3.x, MariaDB 10.11, nginx, Ubuntu 24.04, Firefox 140
+      placeholder: PHP 8.4.x, MariaDB 10.11, nginx, Ubuntu 24.04, Firefox 140
     validations:
       required: true
   - type: textarea

@@ -55,7 +55,7 @@ server {
 
 ### Windows (Apache with FastCGI)
 
-When Apache already loads an older PHP through `mod_php`, run this site through `mod_fcgid` with PHP 8.3+ only inside its own virtual host:
+When Apache already loads an older PHP through `mod_php`, run this site through `mod_fcgid` with PHP 8.4+ only inside its own virtual host:
 
 ```apache
 Listen 8080
