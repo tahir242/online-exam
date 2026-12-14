@@ -1,11 +1,9 @@
 name: Software Heritage archive
 
-# Asks Software Heritage to archive the repository (Save Code Now) after each release.
+# Asks Software Heritage to archive the repository (Save Code Now) on demand (the release workflow also does this after each release).
 # See docs/archiving.md. A failure here never affects the release.
 
 on:
-  release:
-    types: [published]
   workflow_dispatch:
 
 permissions: {}

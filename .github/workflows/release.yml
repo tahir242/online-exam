@@ -50,3 +50,14 @@ jobs:
           case "$GITHUB_REF_NAME" in v0.*|*-*) PRERELEASE="--prerelease";; esac
           gh release create "$GITHUB_REF_NAME" online-exam-*.zip online-exam-*.zip.sha256 \
             --title "$GITHUB_REF_NAME" --notes-file notes.md $PRERELEASE
+
+  software-heritage:
+    # Runs here because releases created with GITHUB_TOKEN do not trigger other workflows.
+    needs: release
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    permissions: {}
+    steps:
+      - name: Request Software Heritage Save Code Now
+        run: |
+          curl -fsS -X POST "https://archive.softwareheritage.org/api/1/origin/save/git/url/${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/"

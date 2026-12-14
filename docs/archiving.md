@@ -27,7 +27,7 @@ There is **no application form** for a repository to "join" the GitHub Archive P
 4. **Keep the default branch meaningful:** tagged releases, a changelog and documentation inside the repository, so an archived copy is usable on its own.
 5. **Software Heritage — Save Code Now:**
    - Manually: open <https://archive.softwareheritage.org/save/>, choose *git* and enter `https://github.com/tahir242/online-exam`. Requests for known forges such as GitHub are scheduled quickly.
-   - Automatically: `.github/workflows/archive.yml` calls the Software Heritage *save* API when a release is published (it can also be run by hand from the Actions tab). Failures do not affect the release.
+   - Automatically: the `software-heritage` job in `.github/workflows/release.yml` calls the Software Heritage *save* API after each release; `.github/workflows/archive.yml` does the same on demand from the Actions tab. Failures never affect the release.
    - After the first archive, open the repository in the Software Heritage archive, use the **Permalinks** tab to copy the **SWHID** and the archived-repository **badge**, and add the badge to `README.md`.
 6. **Internet Archive (optional):** submit `https://github.com/tahir242/online-exam` at <https://web.archive.org/save> to capture the project page in the Wayback Machine.
 7. **Citations:** `CITATION.cff` lets GitHub show *Cite this repository*. For a DOI, connect the repository to Zenodo (Zenodo → GitHub integration), which archives each release; add the DOI badge afterwards.
