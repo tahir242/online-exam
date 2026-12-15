@@ -3,8 +3,8 @@
     "private": true,
     "type": "module",
     "scripts": {
-        "build": "vite build",
-        "dev": "vite"
+        "build": "node scripts/copy-mediapipe.js && vite build",
+        "dev": "node scripts/copy-mediapipe.js && vite"
     },
     "devDependencies": {
         "@tailwindcss/vite": "^4.0.0",
@@ -20,6 +20,7 @@
         "@fontsource-variable/inter": "^5.3.1",
         "@fontsource/noto-nastaliq-urdu": "^5.3.1",
         "@fontsource/poppins": "^5.3.1",
+        "@mediapipe/tasks-vision": "^1.4.0",
         "@tiptap/core": "^3.35.2",
         "@tiptap/extension-image": "^3.35.2",
         "@tiptap/extension-subscript": "^3.35.2",

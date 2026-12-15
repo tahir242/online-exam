@@ -38,3 +38,6 @@ Thumbs.db
 /.claude/
 /CLAUDE.md
 /AGENTS.md
+
+# MediaPipe WebAssembly runtime, copied from node_modules by scripts/copy-mediapipe.js
+/public/vendor/mediapipe/wasm/

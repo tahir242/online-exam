@@ -45,6 +45,8 @@ document.addEventListener('alpine:init', () => {
         multiWindow: false,  // this attempt is open in another tab, window or device
         channel: null,
         tabId: null,
+        camera: null,        // null (not used) | starting | ok | no_face | multiple_faces | off
+        cameraMonitor: null,
 
         init() {
             const data = JSON.parse(document.getElementById('exam-payload').textContent);
@@ -66,6 +68,64 @@ document.addEventListener('alpine:init', () => {
             this.watchOtherTabs();
             this.$watch('index', (v) => sessionStorage.setItem(this.key('idx'), v));
             if (config.requireFullscreen && !document.fullscreenElement) this.fullscreenNeeded = true;
+            if (config.camera) this.startCamera();
+        },
+
+        /** Optional on-device camera monitoring (resources/js/exam-camera.js). Reports events, never images. */
+        async startCamera() {
+            if (this.camera === 'starting' || ['ok', 'no_face', 'multiple_faces'].includes(this.camera)) return; // already running
+            this.cameraMonitor?.stop();
+            this.camera = 'starting';
+            try {
+                const { startCameraMonitor } = await import('./exam-camera.js');
+                this.cameraMonitor = await startCameraMonitor({
+                    base: config.camera.base,
+                    objects: config.camera.objects,
+                    evidence: config.camera.evidence,
+                    report: (type, meta, photo) => this.cameraEvent(type, meta, photo),
+                    onState: (state) => { this.camera = state; },
+                });
+            } catch (e) {
+                console.warn('Camera monitoring unavailable:', e);
+                this.camera = 'off';
+                this.cameraEvent('camera_unavailable', { reason: 'not_supported' });
+            }
+        },
+
+        /**
+         * A camera event. Alerts may count as violations or end the attempt (examination settings), and on
+         * evidence examinations the server asks for the photo of the alert.
+         */
+        async cameraEvent(type, meta = {}, photo = null) {
+            if (this.status !== 'in_progress') return;
+            const r = await this.event(type, meta);
+            if (!r) return;
+            const upload = photo && r.evidence && r.event_id ? this.uploadSnapshot(r.event_id, photo) : null;
+            if (r.action === 'submitted') {
+                this.notice = r.message;
+                await upload; // the photo of the alert that ended the attempt is part of the record
+                this.finish();
+                return;
+            }
+            if (r.warn) this.warning = { message: r.message, count: r.count, max: r.max || config.maxViolations, kind: r.kind, limit: r.limit, tip: r.tip };
+        },
+        async uploadSnapshot(eventId, photo) {
+            try {
+                const blob = await photo;
+                if (!blob) return;
+                const body = new FormData();
+                body.append('event_id', eventId);
+                body.append('image', blob, 'alert.jpg');
+                await fetch(config.urls.snapshot, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { Accept: 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content, 'X-Requested-With': 'XMLHttpRequest' },
+                    body,
+                    signal: AbortSignal.timeout(10000),
+                });
+            } catch (e) {
+                console.warn('Evidence photo not sent:', e);
+            }
         },
 
         /** Mount the rich answer editor in el (called when a written question is shown). */
@@ -423,11 +483,11 @@ document.addEventListener('alpine:init', () => {
             const r = await this.event(type);
             if (!r) return;
             if (r.action === 'submitted') { this.notice = r.message; this.finish(); return; }
-            if (r.warn) this.warning = { message: r.message, count: r.count, max: config.maxViolations };
+            if (r.warn) this.warning = { message: r.message, count: r.count, max: r.max || config.maxViolations };
         },
-        async event(type) {
+        async event(type, meta = {}) {
             try {
-                const r = await this.request('event', { type, client_time: new Date().toISOString() });
+                const r = await this.request('event', { ...meta, type, client_time: new Date().toISOString() });
                 return r.ok ? await r.json() : null;
             } catch (_) { return null; }
         },
@@ -448,7 +508,7 @@ document.addEventListener('alpine:init', () => {
             }
             try {
                 const r = await this.request('submit', {});
-                if (r.ok) { localStorage.removeItem(this.key('pending')); window.location = (await r.json()).redirect; return; }
+                if (r.ok) { this.cameraMonitor?.stop(); localStorage.removeItem(this.key('pending')); window.location = (await r.json()).redirect; return; }
                 if (r.status === 409) { this.finish(); return; }
                 throw new Error();
             } catch (_) {
@@ -461,6 +521,7 @@ document.addEventListener('alpine:init', () => {
         },
         finish() {
             this.status = 'submitted';
+            this.cameraMonitor?.stop();
             this.channel?.close();
             localStorage.removeItem(this.key('pending'));
             setTimeout(() => { window.location = config.finishedUrl; }, 1500);

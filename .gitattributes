@@ -7,3 +7,5 @@
 *.php diff=php
 
 /.github export-ignore
+*.tflite binary
+*.wasm binary

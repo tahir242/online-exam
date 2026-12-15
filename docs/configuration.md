@@ -41,6 +41,31 @@ Run `php artisan optimize` after changing `.env` in production. It caches the co
 | Redis | Host, port and password, with a test button. Choose whether Redis serves the cache, queue and sessions; the database drivers are used again if Redis is unreachable. |
 | Single sign-on | OpenID Connect issuer, client ID and secret, claim mapping, and whether unknown users may be created (off by default) |
 
+## Examination settings: camera monitoring
+
+In each examination's form, under *Camera monitoring*:
+
+| Setting | Default | Effect |
+|---|---|---|
+| Ask candidates to turn on their camera | Off | The instructions page explains the monitoring and offers a camera test. During the examination one frame every two seconds is checked **in the candidate's browser**; invigilators see when no face or more than one face is in view for five seconds, and when the camera is off. No video is sent or stored. |
+| Also report a phone, book or laptop | Off | Adds object detection (about every four seconds, on the CPU). Approximate: a clear sighting is reported at once, a weak one only when seen twice in a row. A hint for invigilators only. Needs more processing power on the candidate's computer. |
+| Save a photo as evidence when the camera raises an alert | Off | One still photo per alert (no face, more than one face, an object) is uploaded and stored privately. Invigilators of the examination and administrators review each photo on the candidate's monitoring page: **Confirm** records an incident and keeps the photo; **Dismiss** deletes it. Candidates are not shown the photos, and the submitted page does not show violation details. |
+| Count camera alerts as violations | Off | Every alert, including the camera being off or unavailable, adds to the violation count and follows the activity policy (warning, flag or automatic submission). |
+| Submit the examination after this many camera alerts | 0 (never) | Submits the attempt automatically after this many alerts, independently of the activity policy. Candidates are warned at each alert. |
+
+With the last three off (the default), camera alerts are information for invigilators only: they never count, flag or submit, and candidates without a camera can still sit the examination. With alert counting or an alert limit, a candidate without a working camera gets an alert at the start, so the camera becomes effectively required. Detection makes mistakes (poor light, glasses, a face turned away); choose limits that allow for that, and prefer flagging plus human review to automatic submission.
+
+The instructions page tells candidates exactly which of these apply before they start: whether photos are saved, who can see them and when they are deleted, and whether alerts count or end the examination.
+
+Installation-wide limits for evidence photos, in `.env`:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `EXAM_CAMERA_EVIDENCE_DAYS` | 30 | Days after the examination ends before photos are deleted (by the scheduled `exams:prune-camera-evidence`, daily at 02:30). Photos confirmed into an incident are kept with it. |
+| `EXAM_CAMERA_EVIDENCE_MAX` | 20 | Most photos stored per attempt. Later alerts are still recorded, without a photo. |
+
+Photos of candidates are personal data. Before enabling evidence photos, agree the retention period, the notice wording and who may view the photos with your data-protection office, and make sure the scheduler runs.
+
 ## Roles and permissions
 
 The roles and their default permissions are defined in `app/Support/Permissions.php` and created by `RolesAndPermissionsSeeder`. Administrators can change the permissions of each role under **Users → Roles**. The super administrator and student roles are protected.

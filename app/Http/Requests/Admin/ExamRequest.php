@@ -51,6 +51,11 @@ class ExamRequest extends FormRequest
             'result_publish_at' => ['nullable', 'date', 'required_if:result_policy,scheduled'],
             'allow_answer_review' => ['boolean'],
             'require_fullscreen' => ['boolean'],
+            'camera_monitoring' => ['boolean'],
+            'camera_detect_objects' => ['boolean'],
+            'camera_evidence' => ['boolean'],
+            'camera_counts_as_violation' => ['boolean'],
+            'camera_max_alerts' => ['nullable', 'integer', 'min:0', 'max:100'],
             'violation_warning_threshold' => ['required', 'integer', 'min:1', 'max:100'],
             'max_violations' => ['required', 'integer', 'min:0', 'max:1000'],
             'violation_action' => ['required', Rule::in(array_keys(Exam::VIOLATION_ACTIONS))],
@@ -124,6 +129,17 @@ class ExamRequest extends FormRequest
             : Format::parseLocal($d['ends_at']);
         $d['result_publish_at'] = $d['result_policy'] === 'scheduled' ? Format::parseLocal($d['result_publish_at'] ?? null) : null;
         unset($d['centers']);
+        // Object detection is part of camera monitoring and never runs on its own.
+        // So are evidence photos and the camera policy.
+        $camera = (bool) ($d['camera_monitoring'] ?? false);
+        foreach (['camera_detect_objects', 'camera_evidence', 'camera_counts_as_violation'] as $key) {
+            if (array_key_exists($key, $d)) {
+                $d[$key] = $camera && (bool) $d[$key];
+            }
+        }
+        if (array_key_exists('camera_max_alerts', $d)) {
+            $d['camera_max_alerts'] = $camera ? (int) $d['camera_max_alerts'] : 0;
+        }
         $d['academic_session_id'] ??= null;
         $d['course_id'] ??= null;
 

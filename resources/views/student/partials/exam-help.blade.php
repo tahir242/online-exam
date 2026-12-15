@@ -187,6 +187,14 @@
                     <li class="flex gap-3"><x-icon name="refresh" class="mt-0.5 size-5 shrink-0 text-brand" /><span><strong>Saving and connection problems.</strong> Every change is saved automatically. If the connection drops, keep working: your answers are kept on this computer and sent when the connection returns. Do not close the browser while the title bar says "Saving…" or "Connection problem".</span></li>
                     <li class="flex gap-3"><x-icon name="arrow-right" class="mt-0.5 size-5 shrink-0 text-brand" /><span><strong>If you are disconnected or the browser closes,</strong> sign in again and open the examination: you continue where you left off with your saved answers. The timer does not stop while you are away.</span></li>
                     <li class="flex gap-3"><x-icon name="eye" class="mt-0.5 size-5 shrink-0 text-brand" /><span><strong>Stay on this screen.</strong> {!! $violationRule !!}</span></li>
+                    @if ($exam->camera_monitoring)
+                        <li class="flex gap-3"><x-icon name="eye" class="mt-0.5 size-5 shrink-0 text-brand" /><span><strong>Camera monitoring is on.</strong> Your camera is checked on this computer; no video is sent or stored{{ $exam->camera_evidence ? ', but one still photo is saved as evidence at each camera alert' : '' }}. An alert is raised when your face is not visible or more than one face is in view for a few seconds{{ $exam->camera_detect_objects ? ', or when a phone, book or laptop is seen' : '' }}.
+                            @if ($exam->camera_counts_as_violation || $exam->camera_max_alerts)
+                                {{ $exam->camera_counts_as_violation ? 'Each alert counts as a violation.' : '' }} {{ $exam->camera_max_alerts ? 'After '.$exam->camera_max_alerts.' alerts your examination is submitted automatically.' : '' }}
+                            @else
+                                Alerts never submit your examination.
+                            @endif</span></li>
+                    @endif
                     <li class="flex gap-3"><x-icon name="lock" class="mt-0.5 size-5 shrink-0 text-brand" /><span><strong>Question text</strong> cannot be selected or copied.</span></li>
                     <li class="flex gap-3"><x-icon name="warning" class="mt-0.5 size-5 shrink-0 text-red-600" /><span><strong>Submitting is final.</strong> After you submit, or the time runs out, you cannot change any answer. {{ $resultRule }}</span></li>
                 </ul>

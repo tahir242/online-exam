@@ -39,6 +39,12 @@
                     'Results' => \Illuminate\Support\Str::before(\App\Models\Exam::RESULT_POLICIES[$exam->result_policy], ' –').($exam->result_publish_at ? ' · '.$F::dateTime($exam->result_publish_at) : ''),
                     'Answer review' => $exam->allow_answer_review ? 'Allowed after publication, once every sitting of the paper has closed' : 'Not allowed',
                     'Full screen' => $exam->require_fullscreen ? 'Required' : 'Not required',
+                    'Camera monitoring' => $exam->camera_monitoring ? 'On (faces'.($exam->camera_detect_objects ? ', phones, books and laptops' : '').')' : 'Off',
+                    'Camera policy' => ! $exam->camera_monitoring ? null : collect([
+                        $exam->camera_evidence ? 'evidence photos' : null,
+                        $exam->camera_counts_as_violation ? 'alerts count as violations' : null,
+                        $exam->camera_max_alerts ? 'submit after '.$exam->camera_max_alerts.' alerts' : null,
+                    ])->filter()->whenEmpty(fn ($c) => $c->push('shown to invigilators only'))->implode(', '),
                     'Activity policy' => 'warn after '.$exam->violation_warning_threshold.($exam->max_violations ? ', '.strtolower(\App\Models\Exam::VIOLATION_ACTIONS[$exam->violation_action]).' after '.$exam->max_violations : ', no automatic action'),
                 ] as $k => $v)
                     <div class="flex justify-between gap-3 px-5 py-2"><dt class="text-slate-500">{{ $k }}</dt><dd class="text-right font-medium">{{ $v ?: '—' }}</dd></div>

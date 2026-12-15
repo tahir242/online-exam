@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\AttemptActivityEvent;
+use App\Models\CameraSnapshot;
 use App\Models\Exam;
 use App\Models\ExamAttempt;
 use App\Models\ExamIncident;
@@ -11,10 +12,14 @@ use App\Services\AuditLogger;
 use App\Services\Exam\ExamDeliveryService;
 use App\Services\Exam\ExamRuleException;
 use App\Services\Monitoring\MonitoringService;
+use App\Support\Format;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class MonitoringController extends Controller
 {
@@ -59,11 +64,77 @@ class MonitoringController extends Controller
         return view('monitoring.attempt', [
             'attempt' => $attempt,
             'events' => AttemptActivityEvent::where('exam_attempt_id', $attempt->id)->orderBy('id')->get(),
+            'snapshots' => CameraSnapshot::with(['event', 'reviewer:id,name'])->where('exam_attempt_id', $attempt->id)->orderBy('id')->get(),
             'incidents' => ExamIncident::with('reporter:id,name')->where('exam_attempt_id', $attempt->id)->latest()->get(),
             'answered' => $attempt->attemptQuestions()->where(fn ($q) => $q->whereNotNull('selected_option_ids')->orWhereNotNull('answer_text'))->count(),
             'review' => $attempt->attemptQuestions()->where('is_marked_for_review', true)->count(),
             'lastSeen' => app(ExamDeliveryService::class)->lastSeen($attempt->id),
         ]);
+    }
+
+    /** An evidence photo, for staff who may monitor the attempt. Every view is written to the audit log. */
+    public function snapshot(CameraSnapshot $snapshot, AuditLogger $audit): StreamedResponse
+    {
+        Gate::authorize('monitor', $snapshot->attempt);
+        abort_unless($snapshot->hasImage() && Storage::disk(CameraSnapshot::DISK)->exists($snapshot->path), 404);
+        $audit->log('camera.snapshot_viewed', $snapshot);
+
+        return self::image($snapshot);
+    }
+
+    /**
+     * Confirm an alert (the photo is kept with a new incident) or dismiss it as a detection mistake
+     * (the photo is deleted at once).
+     */
+    public function reviewSnapshot(Request $request, CameraSnapshot $snapshot, AuditLogger $audit): RedirectResponse
+    {
+        Gate::authorize('monitor', $snapshot->attempt);
+        abort_unless($request->user()->can('incidents.manage'), 403);
+        $data = $request->validate([
+            'decision' => ['required', 'in:confirm,dismiss'],
+            'severity' => ['nullable', 'in:low,medium,high'],
+            'note' => ['nullable', 'string', 'max:1000'],
+            'continue' => ['nullable', 'boolean'],
+        ]);
+        // From the viewer: come back to the candidate's page and open the next photo still to review.
+        $back = fn (string $level, string $message) => ($request->boolean('continue')
+            ? redirect()->to(route('monitoring.attempt', $snapshot->exam_attempt_id).'?review=1#camera-evidence')
+            : back())->with($level, $message);
+        $this->monitoring->forget($snapshot->exam);
+        if ($snapshot->review !== 'pending') {
+            return $back('error', 'This photo has already been reviewed.');
+        }
+
+        if ($data['decision'] === 'dismiss') {
+            $snapshot->forceFill(['review' => 'dismissed', 'reviewed_by' => $request->user()->id, 'reviewed_at' => now()])->save();
+            $snapshot->deleteImage();
+            $audit->log('camera.snapshot_dismissed', $snapshot, [], [], $data['note'] ?? null);
+
+            return $back('success', 'Alert dismissed. The photo has been deleted.');
+        }
+
+        abort_unless($snapshot->hasImage(), 422, 'The photo is no longer available.');
+        DB::transaction(function () use ($snapshot, $data, $request, $audit) {
+            $snapshot->loadMissing('event', 'attempt');
+            $incident = ExamIncident::create([
+                'exam_id' => $snapshot->exam_id, 'exam_attempt_id' => $snapshot->exam_attempt_id, 'student_id' => $snapshot->attempt->user_id,
+                'reported_by' => $request->user()->id, 'severity' => $data['severity'] ?? 'medium', 'category' => 'misconduct',
+                'description' => 'Camera evidence confirmed: '.lcfirst($snapshot->event->label()).' at '.Format::dateTime($snapshot->event->created_at)
+                    .(($data['note'] ?? '') !== '' ? '. '.$data['note'] : '.'),
+            ]);
+            $snapshot->forceFill(['review' => 'confirmed', 'reviewed_by' => $request->user()->id, 'reviewed_at' => now(), 'exam_incident_id' => $incident->id])->save();
+            $audit->log('camera.snapshot_confirmed', $snapshot, [], ['incident' => $incident->id]);
+        });
+
+        return $back('success', 'Alert confirmed and recorded as an incident. The photo is kept with it.');
+    }
+
+    /** Stream a stored evidence photo without letting browsers or proxies keep a copy. */
+    private static function image(CameraSnapshot $snapshot): StreamedResponse
+    {
+        return Storage::disk(CameraSnapshot::DISK)->response($snapshot->path, 'camera-evidence-'.$snapshot->id.'.jpg', [
+            'Content-Type' => 'image/jpeg', 'Cache-Control' => 'private, no-store', 'X-Content-Type-Options' => 'nosniff',
+        ], 'inline');
     }
 
     public function incident(Request $request, Exam $exam, AuditLogger $audit): RedirectResponse

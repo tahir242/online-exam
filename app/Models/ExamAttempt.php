@@ -8,6 +8,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class ExamAttempt extends Model
 {
+    /** Readable submission reasons (submit_reason). */
+    public const SUBMIT_REASONS = [
+        'student' => 'by the candidate', 'timeout' => 'time ended', 'violations' => 'activity limit reached',
+        'camera_alerts' => 'camera alert limit reached', 'invigilator' => 'ended by invigilator',
+    ];
+
     public const RESULT_STATUSES = [
         'pending' => 'Pending', 'evaluating' => 'Evaluating', 'under_review' => 'Under review',
         'verified' => 'Verified', 'approved' => 'Approved', 'published' => 'Published', 'withheld' => 'Withheld',
