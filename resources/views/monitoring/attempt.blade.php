@@ -33,6 +33,23 @@
                     <button class="btn-danger w-full" x-data x-confirm="End this candidate's examination now? This cannot be undone.">End attempt</button>
                 </form>
             @endif
+            @if (in_array($attempt->status, ['submitted', 'auto_submitted'], true) && auth()->user()->can('incidents.manage'))
+                @php($blocker = app(\App\Services\Monitoring\MonitoringService::class)->reopenBlocker($attempt))
+                @php($timeLeft = $attempt->deadline_at->isFuture() ? (int) ceil(now()->diffInMinutes($attempt->deadline_at)) : 0)
+                <form method="POST" action="{{ route('monitoring.reopen', $attempt) }}" class="card card-body space-y-3">
+                    @csrf
+                    <p class="font-display font-semibold">Reopen this attempt</p>
+                    @if ($blocker)
+                        <p class="text-xs text-slate-600">{{ $blocker }}</p>
+                    @else
+                        <p class="text-xs text-slate-600">For an attempt submitted by mistake. The candidate continues with their saved answers{{ $timeLeft ? ' and '.$timeLeft.' minute(s) left' : '' }}. Activity and camera alert counts are kept. An incident is recorded.</p>
+                        <x-input name="minutes" type="number" min="0" max="120" label="Extra minutes" :value="$timeLeft ? 0 : 10" :required="! $timeLeft"
+                                 :help="$timeLeft ? 'Optional.' : 'The time is over: give the candidate time to continue.'" />
+                        <x-input name="reason" label="Reason" :required="true" placeholder="e.g. submitted by mistake, confirmed by invigilator" />
+                        <button class="btn-secondary w-full" x-data x-confirm="Reopen this candidate's examination?">Reopen attempt</button>
+                    @endif
+                </form>
+            @endif
             @can('incidents.manage')
             <form method="POST" action="{{ route('monitoring.incident', $attempt->exam) }}" class="card card-body space-y-3">
                 @csrf <input type="hidden" name="exam_attempt_id" value="{{ $attempt->id }}">
@@ -45,39 +62,73 @@
             </form>
             @endcan
         </div>
-        <div class="space-y-6 lg:col-span-2">
+        @php($pending = $snapshots->where('review', 'pending')->count())
+        @php($tabs = array_filter(['timeline' => 'Timeline', 'incidents' => 'Incidents', 'evidence' => $snapshots->isNotEmpty() ? 'Camera evidence' : null]))
+        @php($counts = ['evidence' => $snapshots->count(), 'incidents' => $incidents->count(), 'timeline' => $events->count()])
+        <div class="card scroll-mt-20 lg:col-span-2 self-start" id="camera-evidence"
+             x-data="tabs(@js(array_keys($tabs)), @js($pending ? 'evidence' : 'timeline'), { 'camera-evidence': 'evidence' })">
+            <div class="flex flex-wrap gap-x-1 border-b border-line px-3" role="tablist" aria-label="Candidate record">
+                @foreach ($tabs as $name => $title)
+                    <button type="button" role="tab" id="tab-{{ $name }}" aria-controls="panel-{{ $name }}"
+                            :aria-selected="tab === @js($name)" :tabindex="tab === @js($name) ? 0 : -1"
+                            @click="show(@js($name))" @keydown="key($event, @js($name))"
+                            class="-mb-px flex shrink-0 items-center gap-2 border-b-2 px-3 py-3 text-sm font-medium transition-colors"
+                            :class="tab === @js($name) ? 'border-brand text-ink' : 'border-transparent text-slate-500 hover:text-ink'">
+                        {{ $title }}
+                        @if ($name === 'evidence' && $pending)
+                            <span class="badge-amber" title="{{ $pending }} to review">{{ $pending }}<span class="sr-only"> to review</span></span>
+                        @else
+                            <span class="badge-gray">{{ $counts[$name] }}</span>
+                        @endif
+                    </button>
+                @endforeach
+            </div>
+
             @if ($snapshots->isNotEmpty())
-                {{-- Evidence photos of camera alerts (camera_evidence examinations): a compact list; a photo is only
-                     loaded (and its view audit-logged) when opened in the viewer, where it is confirmed or dismissed. --}}
-                @php($pending = $snapshots->where('review', 'pending')->count())
+                {{-- Evidence photos of camera alerts: small copies in a grid, paged; the full photo opens in the
+                     viewer, where it is confirmed or dismissed. --}}
                 @php($items = $snapshots->values()->map(fn ($s) => [
                     'id' => $s->id, 'label' => $s->event->label(), 'time' => $F::dateTime($s->event->created_at), 'sha' => $s->sha256,
                     'review' => $s->review, 'by' => $s->reviewer?->name, 'at' => $s->reviewed_at ? $F::dateTime($s->reviewed_at) : null,
-                    'url' => $s->hasImage() ? route('monitoring.snapshot', $s) : null, 'action' => route('monitoring.snapshot.review', $s),
+                    'url' => $s->hasImage() ? route('monitoring.snapshot', $s) : null,
+                    'thumb' => $s->hasImage() ? route('monitoring.snapshot.thumbnail', $s) : null, 'action' => route('monitoring.snapshot.review', $s),
                 ]))
-                <div class="card scroll-mt-20" id="camera-evidence" x-data="evidenceReview(@js($items), @js(request()->boolean('review')))" @keydown.window="key($event)">
-                    <div class="card-header flex-wrap gap-2">
-                        <h2 class="flex items-center gap-2 font-display font-semibold"><x-icon name="camera" class="size-5 text-slate-500" /> Camera evidence</h2>
-                        @if ($pending)<span class="badge-amber">{{ $pending }} to review</span>@else<span class="badge-gray">All reviewed</span>@endif
+                <div id="panel-evidence" role="tabpanel" class="scroll-mt-20" aria-labelledby="tab-evidence" x-show="tab === 'evidence'" x-cloak
+                     x-data="evidenceReview(@js($items), @js(request()->boolean('review')))" @keydown.window="key($event)">
+                    <div class="flex flex-wrap items-center gap-2 px-5 pt-4">
+                        @foreach (['pending' => 'To review', 'confirmed' => 'Confirmed', 'dismissed' => 'Dismissed', 'all' => 'All'] as $f => $fl)
+                            <button type="button" class="rounded-full border px-3 py-1 text-xs font-medium"
+                                    :class="filter === @js($f) ? 'border-brand bg-brand text-white' : 'border-line text-slate-600 hover:border-slate-400'"
+                                    :aria-pressed="filter === @js($f)" @click="setFilter(@js($f))">{{ $fl }} (<span x-text="count(@js($f))"></span>)</button>
+                        @endforeach
                         @if ($pending && auth()->user()->can('incidents.manage'))
                             <button type="button" class="btn-primary btn-sm ml-auto" @click="openNext()">Review{{ $pending > 1 ? ' next' : '' }}</button>
                         @endif
                     </div>
-                    <p class="border-b border-line px-5 py-2 text-xs text-slate-500">Detection can be wrong – look at each photo before deciding. Opening a photo is recorded in the audit log.</p>
-                    <ul class="max-h-80 divide-y divide-line overflow-y-auto text-sm">
-                        <template x-for="(item, i) in items" :key="item.id">
-                            <li class="flex items-center gap-3 px-5 py-2.5" :class="item.review !== 'pending' && 'text-slate-500'" :data-testid="'snapshot-' + item.id">
-                                <x-icon name="camera" class="size-4 shrink-0 text-slate-400" />
-                                <div class="min-w-0 flex-1">
-                                    <p class="truncate font-medium" :class="item.review === 'pending' && 'text-sky-900'" x-text="item.label"></p>
-                                    <p class="text-xs text-slate-500" x-text="item.time + (item.by ? ' · ' + statusText(item) + ' by ' + item.by : '')"></p>
-                                </div>
-                                <span class="shrink-0" :class="{ 'badge-amber': item.review === 'pending', 'badge-red': item.review === 'confirmed', 'badge-gray': item.review === 'dismissed' }" x-text="statusText(item)"></span>
-                                <button type="button" class="btn-ghost btn-sm shrink-0" x-show="item.url" @click="open(i)" :aria-label="'View photo: ' + item.label + ', ' + item.time"><x-icon name="eye" class="size-4" /> View</button>
-                                <span class="w-16 shrink-0 text-right text-xs text-slate-400" x-show="!item.url">Deleted</span>
+                    <p class="px-5 pt-2 text-xs text-slate-500">Detection can be wrong – open each photo before deciding. Viewing photos is recorded in the audit log.</p>
+                    <ul class="grid grid-cols-2 gap-3 p-5 sm:grid-cols-3 xl:grid-cols-4">
+                        <template x-for="item in visible" :key="item.id">
+                            <li :data-testid="'snapshot-' + item.id">
+                                <button type="button" class="group block w-full overflow-hidden rounded-lg border border-line text-left focus-visible:outline-2 focus-visible:outline-brand"
+                                        :class="item.review === 'pending' && 'border-amber-300'"
+                                        @click="open(item.i)" :aria-label="'Open photo: ' + item.label + ', ' + item.time + ', ' + statusText(item)">
+                                    <div class="relative aspect-[4/3] bg-slate-100">
+                                        <template x-if="item.thumb">
+                                            <img :src="item.thumb" alt="" loading="lazy" class="size-full object-cover transition-opacity group-hover:opacity-90">
+                                        </template>
+                                        <div x-show="!item.thumb" class="grid size-full place-items-center text-xs text-slate-400">Photo deleted</div>
+                                        <span class="absolute left-2 top-2" :class="{ 'badge-amber': item.review === 'pending', 'badge-red': item.review === 'confirmed', 'badge-gray': item.review === 'dismissed' }" x-text="statusText(item)"></span>
+                                    </div>
+                                    <div class="px-2.5 py-2">
+                                        <p class="truncate text-xs font-medium" x-text="item.label"></p>
+                                        <p class="truncate text-xs text-slate-500" x-text="item.time"></p>
+                                    </div>
+                                </button>
                             </li>
                         </template>
                     </ul>
+                    <p x-show="shown.length === 0" class="px-5 pb-5 text-sm text-slate-500">No photos here.</p>
+                    @include('monitoring.partials.pager', ['label' => 'Photo pages'])
 
                     {{-- Viewer --}}
                     <div x-show="current" x-cloak class="fixed inset-0 z-[60] flex items-end justify-center p-4 sm:items-center" role="dialog" aria-modal="true" aria-labelledby="evidence-title">
@@ -86,15 +137,23 @@
                             <div class="flex items-center gap-3 border-b border-line px-5 py-3">
                                 <div class="min-w-0 flex-1">
                                     <h2 id="evidence-title" class="truncate font-display font-semibold" x-text="current?.label"></h2>
-                                    <p class="text-xs text-slate-500"><span x-text="current?.time"></span> · <span x-text="(index + 1) + ' of ' + items.length"></span></p>
+                                    <p class="text-xs text-slate-500"><span x-text="current?.time"></span> · <span x-text="position"></span></p>
                                 </div>
-                                <button type="button" class="btn-icon" @click="step(-1)" :disabled="index === 0" aria-label="Previous photo"><x-icon name="arrow-left" class="size-5" /></button>
-                                <button type="button" class="btn-icon" @click="step(1)" :disabled="index === items.length - 1" aria-label="Next photo"><x-icon name="arrow-right" class="size-5" /></button>
+                                <button type="button" class="btn-icon" @click="step(-1)" :disabled="!hasStep(-1)" aria-label="Previous photo"><x-icon name="arrow-left" class="size-5" /></button>
+                                <button type="button" class="btn-icon" @click="step(1)" :disabled="!hasStep(1)" aria-label="Next photo"><x-icon name="arrow-right" class="size-5" /></button>
                                 <button type="button" class="btn-icon" @click="close()" aria-label="Close"><x-icon name="x" class="size-5" /></button>
                             </div>
-                            <div class="grid min-h-0 flex-1 place-items-center bg-slate-900">
-                                <template x-if="current?.url">
-                                    <img :src="current.url" :alt="'Camera photo: ' + current.label" class="max-h-[60vh] w-auto object-contain">
+                            {{-- Fixed height, so the dialog does not jump while a photo loads. A new image element per photo:
+                                 the previous photo is never shown under the next alert's details. --}}
+                            <div class="relative grid h-[min(60vh,30rem)] shrink-0 place-items-center overflow-hidden bg-slate-900">
+                                <template x-for="photo in (current?.url ? [current] : [])" :key="photo.id">
+                                    <div class="absolute inset-0 grid place-items-center" x-data="{ loaded: false, failed: false }">
+                                        <img :src="photo.thumb" alt="" aria-hidden="true" class="absolute inset-0 size-full object-contain opacity-60 blur-sm" x-show="!loaded && !failed">
+                                        <p x-show="!loaded && !failed" class="relative rounded-full bg-slate-900/70 px-3 py-1 text-xs text-white">Loading photo…</p>
+                                        <p x-show="failed" x-cloak class="relative text-sm text-slate-300">The photo could not be loaded.</p>
+                                        <img :src="photo.url" :alt="'Camera photo: ' + photo.label" class="relative max-h-full max-w-full object-contain"
+                                             x-show="loaded" x-cloak x-on:load="loaded = true" x-on:error="failed = true" x-init="$nextTick(() => { if ($el.complete && $el.naturalWidth) loaded = true })">
+                                    </div>
                                 </template>
                                 <p x-show="current && !current.url" class="p-10 text-sm text-slate-300">The photo was deleted.</p>
                             </div>
@@ -131,28 +190,31 @@
                     </div>
                 </div>
             @endif
-            <div class="card">
-                <div class="card-header"><h2 class="font-display font-semibold">Incidents</h2></div>
+
+            <div id="panel-incidents" role="tabpanel" class="scroll-mt-20" aria-labelledby="tab-incidents" x-show="tab === 'incidents'" x-cloak x-data="pager({{ $incidents->count() }}, 10)">
                 <ul class="divide-y divide-line text-sm">
                     @forelse ($incidents as $i)
-                        <li class="px-5 py-3"><span class="{{ ['low' => 'badge-gray', 'medium' => 'badge-amber', 'high' => 'badge-red'][$i->severity] }}">{{ ucfirst($i->severity) }}</span> <span class="font-medium">{{ str_replace('_', ' ', ucfirst($i->category)) }}</span> – {{ $i->description }}
+                        <li class="px-5 py-3" x-show="shows({{ $loop->index }})"><span class="{{ ['low' => 'badge-gray', 'medium' => 'badge-amber', 'high' => 'badge-red'][$i->severity] }}">{{ ucfirst($i->severity) }}</span> <span class="font-medium">{{ str_replace('_', ' ', ucfirst($i->category)) }}</span> – {{ $i->description }}
                             <span class="block text-xs text-slate-500">{{ $i->reporter?->name }} · @dt($i->created_at){{ $i->action_taken ? ' · '.$i->action_taken : '' }}</span></li>
                     @empty
-                        <li class="px-5 py-3 text-slate-500">None.</li>
+                        <li class="px-5 py-3 text-slate-500">No incidents.</li>
                     @endforelse
                 </ul>
+                @include('monitoring.partials.pager', ['label' => 'Incident pages'])
             </div>
-            <div class="card">
-                <div class="card-header"><h2 class="font-display font-semibold">Activity timeline</h2><span class="text-xs text-slate-500">Server time</span></div>
+
+            <div id="panel-timeline" role="tabpanel" class="scroll-mt-20" aria-labelledby="tab-timeline" x-show="tab === 'timeline'" x-cloak x-data="pager({{ $events->count() }}, 25)">
+                <p class="border-b border-line px-5 py-2 text-xs text-slate-500">Newest first · server time</p>
                 <ol class="divide-y divide-line text-sm">
                     @forelse ($events as $e)
-                        <li class="flex gap-3 px-5 py-2"><span class="w-20 shrink-0 font-mono text-xs text-slate-500">{{ $F::local($e->created_at)->format('H:i:s') }}</span>
+                        <li class="flex gap-3 px-5 py-2" x-show="shows({{ $loop->index }})"><span class="w-20 shrink-0 font-mono text-xs text-slate-500">{{ $F::local($e->created_at)->format('H:i:s') }}</span>
                             <span @class(['text-amber-800 font-medium' => in_array($e->type, \App\Models\AttemptActivityEvent::VIOLATION_TYPES), 'text-sky-800 font-medium' => in_array($e->type, \App\Models\AttemptActivityEvent::CAMERA_ALERTS)])>{{ $e->label() }}{{ isset($e->meta['duration_ms']) ? ' ('.max(1, intdiv($e->meta['duration_ms'], 1000)).' s)' : '' }}{{ $e->sequence ? ' (#'.$e->sequence.')' : '' }}</span>
                             @if ($e->meta)<span class="text-xs text-slate-500">{{ collect($e->meta)->map(fn ($v, $k) => $k.': '.(is_scalar($v) ? $v : json_encode($v)))->join(', ') }}</span>@endif</li>
                     @empty
                         <li class="px-5 py-3 text-slate-500">No events.</li>
                     @endforelse
                 </ol>
+                @include('monitoring.partials.pager', ['label' => 'Timeline pages'])
             </div>
         </div>
     </div>

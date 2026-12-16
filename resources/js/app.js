@@ -118,13 +118,83 @@ document.addEventListener('alpine:init', () => {
      * Review list of camera evidence photos on a candidate's monitoring page. Photos load only when opened
      * in the viewer; after a decision the page returns with ?review=1 and opens the next one to review.
      */
-    Alpine.data('evidenceReview', (items, resume) => ({
+    /**
+     * Client-side paging of a list that is already on the page: rows call shows(i) with their position.
+     */
+    Alpine.data('pager', (total, size = 20) => ({
+        page: 1,
+        total,
+        size,
+        get pages() {
+            return Math.max(1, Math.ceil(this.total / this.size));
+        },
+        shows(i) {
+            return i >= (this.page - 1) * this.size && i < this.page * this.size;
+        },
+        go(page) {
+            this.page = Math.min(this.pages, Math.max(1, page));
+        },
+    }));
+
+    /**
+     * Tabs whose choice is kept in the address (#hash), so a reload or a redirect after a decision comes
+     * back to the same tab.
+     */
+    Alpine.data('tabs', (names, fallback, aliases = {}) => ({
+        tab: fallback,
+        init() {
+            const pick = () => {
+                const hash = location.hash.slice(1);
+                const name = aliases[hash] ?? hash;
+                if (names.includes(name)) this.tab = name;
+            };
+            pick();
+            window.addEventListener('hashchange', pick);
+        },
+        show(name) {
+            this.tab = name;
+            history.replaceState(null, '', '#' + name);
+        },
+        key(e, name) {
+            const i = names.indexOf(name);
+            const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: names.length - 1 }[e.key];
+            if (next === undefined) return;
+            e.preventDefault();
+            const target = names[(next + names.length) % names.length];
+            this.show(target);
+            this.$nextTick(() => document.getElementById('tab-' + target)?.focus());
+        },
+    }));
+
+    Alpine.data('evidenceReview', (items, resume, size = 12) => ({
         items,
         index: 0,
         current: null,
         confirming: false,
+        filter: items.some((item) => item.review === 'pending') ? 'pending' : 'all',
+        page: 1,
+        size,
         init() {
             if (resume) this.$nextTick(() => this.openNext());
+        },
+        get shown() {
+            return this.items.map((item, i) => ({ ...item, i })).filter((item) => this.filter === 'all' || item.review === this.filter);
+        },
+        get pages() {
+            return Math.max(1, Math.ceil(this.shown.length / this.size));
+        },
+        get visible() {
+            return this.shown.slice((this.page - 1) * this.size, this.page * this.size);
+        },
+        count(review) {
+            return review === 'all' ? this.items.length : this.items.filter((item) => item.review === review).length;
+        },
+        setFilter(review) {
+            this.filter = review;
+            this.page = 1;
+        },
+        go(page) {
+            this.page = Math.min(this.pages, Math.max(1, page));
         },
         statusText(item) {
             return { pending: 'To review', confirmed: 'Confirmed', dismissed: 'Dismissed' }[item.review] ?? item.review;
@@ -136,11 +206,28 @@ document.addEventListener('alpine:init', () => {
         },
         openNext() {
             const i = this.items.findIndex((item) => item.review === 'pending' && item.url);
-            if (i >= 0) this.open(i);
+            if (i < 0) return;
+            if (this.filter !== 'all' && this.filter !== 'pending') this.setFilter('pending');
+            this.open(i);
+        },
+        // The viewer moves through the photos of the current filter, like the grid.
+        get order() {
+            const list = this.shown.map((item) => item.i);
+            return list.includes(this.index) ? list : this.items.map((item, i) => i);
+        },
+        get position() {
+            return this.order.indexOf(this.index) + 1 + ' of ' + this.order.length;
+        },
+        hasStep(delta) {
+            const at = this.order.indexOf(this.index) + delta;
+            return at >= 0 && at < this.order.length;
         },
         step(delta) {
-            const i = this.index + delta;
-            if (i >= 0 && i < this.items.length) this.open(i);
+            if (!this.hasStep(delta)) return;
+            this.open(this.order[this.order.indexOf(this.index) + delta]);
+            // Keep the grid on the page of the photo being viewed.
+            const at = this.shown.findIndex((item) => item.i === this.index);
+            if (at >= 0) this.page = Math.floor(at / this.size) + 1;
         },
         close() {
             this.current = null;
@@ -158,9 +245,17 @@ document.addEventListener('alpine:init', () => {
      * Asks for camera permission before the examination and shows whether one face is in view.
      * Frames are analysed on this device only; nothing is sent.
      */
-    Alpine.data('cameraCheck', (base) => ({
+    /**
+     * Camera test on the instructions page. With `pose` (examinations with looking-away alerts) it also
+     * shows whether the candidate is facing the screen, compared with the position of the first seconds.
+     * The first time it sees exactly one face it dispatches `camera-ready`, which unlocks the start
+     * button of examinations that require a working camera.
+     */
+    Alpine.data('cameraCheck', (base, pose = false) => ({
         running: false,
         starting: false,
+        consent: false, // the candidate's agreement to camera monitoring; the test runs only after it
+        ready: false,
         message: '',
         stream: null,
         vision: null,
@@ -185,20 +280,46 @@ document.addEventListener('alpine:init', () => {
             video.srcObject = this.stream;
             await video.play();
             try {
-                const { Vision } = await import('./vision.js');
+                const { Vision, lookingAway, median } = await import('./vision.js');
                 this.vision = new Vision(base);
-                await this.vision.start();
+                await this.vision.start({ pose });
+                this.rule = { lookingAway, median };
             } catch (e) {
                 console.warn(e);
                 this.message = 'The camera works, but face checking is not supported in this browser.';
                 return;
             }
             this.message = 'Checking…';
+            const samples = [];
+            let usual = null;
             this.timer = setInterval(async () => {
                 if (video.readyState < 2) return;
                 try {
-                    const n = (await this.vision.detect(video)).faces.length;
-                    this.message = n === 1 ? '✓ Your face is visible.' : n === 0 ? 'Your face is not visible – check the light and camera position.' : 'More than one face is in view.';
+                    const r = await this.vision.detect(video, { pose });
+                    const n = r.faces.length;
+                    if (n === 1 && !this.ready) {
+                        this.ready = true;
+                        this.$dispatch('camera-ready');
+                    }
+                    if (n !== 1) {
+                        this.message = n === 0 ? 'Your face is not visible – check the light and camera position.' : 'More than one face is in view.';
+                        return;
+                    }
+                    if (!pose || !r.pose) {
+                        this.message = '✓ Your face is visible.';
+                        return;
+                    }
+                    if (!usual) {
+                        samples.push(r.pose);
+                        this.message = '✓ Your face is visible. Look at the screen for a moment…';
+                        if (samples.length >= 3) usual = { yaw: this.rule.median(samples.map((s) => s.yaw)), pitch: this.rule.median(samples.map((s) => s.pitch)) };
+                        return;
+                    }
+                    const away = this.rule.lookingAway(r.pose, usual);
+                    const angles = `(turn ${Math.round(r.pose.yaw - usual.yaw)}°, tilt ${Math.round(r.pose.pitch - usual.pitch)}°)`;
+                    this.message = away
+                        ? `You are looking away from the screen (${away === 'sideways' ? 'to the side' : away}) ${angles}. Kept up during the examination, this raises an alert.`
+                        : `✓ Your face is visible and you are facing the screen ${angles}.`;
                 } catch (_) {}
             }, 1000);
         },

@@ -348,9 +348,9 @@ class ExamDeliveryService
     public function recordActivity(ExamAttempt $attempt, string $type, array $meta = [], ?string $clientTime = null): array
     {
         $exam = $attempt->exam;
-        // Camera alerts count as violations only when the examination says so (camera_counts_as_violation).
-        $cameraAlert = $exam->camera_monitoring && in_array($type, AttemptActivityEvent::CAMERA_ALERTS, true);
-        $isViolation = in_array($type, AttemptActivityEvent::VIOLATION_TYPES, true) || ($cameraAlert && $exam->camera_counts_as_violation);
+        // With camera monitoring, camera alerts are activity events like tab switches (camera off is not one).
+        $cameraAlert = $exam->camera_monitoring && in_array($type, AttemptActivityEvent::CAMERA_COUNTED, true);
+        $isViolation = $cameraAlert || in_array($type, AttemptActivityEvent::VIOLATION_TYPES, true);
         $count = $attempt->violation_count;
 
         // Counted only while the attempt is still in progress in the database, not as loaded at the
@@ -360,17 +360,13 @@ class ExamDeliveryService
         if ($live) {
             $count = (int) ExamAttempt::whereKey($attempt->id)->value('violation_count');
         }
-        $wasInProgress = ExamAttempt::whereKey($attempt->id)->where('status', 'in_progress')->exists();
         $event = $this->logEvent($attempt, $type, $meta, $live ? $count : 0, $clientTime);
         $this->touch($attempt);
 
         $result = ['count' => $count, 'max' => (int) $exam->max_violations, 'warn' => false, 'action' => null, 'message' => null, 'event_id' => $event->id,
-            'kind' => $cameraAlert ? 'camera' : 'activity', 'limit' => 'policy', 'tip' => $cameraAlert ? self::cameraTip($type) : null];
+            'kind' => $cameraAlert ? 'camera' : 'activity', 'tip' => $cameraAlert ? self::cameraTip($type) : null];
         if ($live) {
             $result = $this->applyViolationPolicy($attempt, $exam, $count, $cameraAlert ? $event : null, $result);
-        }
-        if ($cameraAlert && $wasInProgress && $result['action'] !== 'submitted' && (int) $exam->camera_max_alerts > 0) {
-            $result = $this->applyCameraLimit($attempt, $exam, $event, $result);
         }
 
         return $result;
@@ -382,7 +378,7 @@ class ExamDeliveryService
         if ($count >= max(1, (int) $exam->violation_warning_threshold)) {
             $result['warn'] = true;
             $result['message'] = $cameraEvent
-                ? self::cameraMessage($cameraEvent).' This counts as a violation, and the invigilator can see it.'
+                ? self::cameraMessage($cameraEvent).' This is recorded as an activity event, and the invigilator can see it.'
                 : (string) app(SettingsService::class)->get('exam.violation_warning_text');
         }
         $max = (int) $exam->max_violations;
@@ -401,38 +397,12 @@ class ExamDeliveryService
         return $result;
     }
 
-    /**
-     * camera_max_alerts: submit the attempt once the camera has raised this many alerts, independently of
-     * the activity policy. The candidate is warned at every alert before the last.
-     */
-    private function applyCameraLimit(ExamAttempt $attempt, Exam $exam, AttemptActivityEvent $event, array $result): array
-    {
-        $limit = (int) $exam->camera_max_alerts;
-        $alerts = AttemptActivityEvent::where('exam_attempt_id', $attempt->id)->whereIn('type', AttemptActivityEvent::CAMERA_ALERTS)->count();
-        if ($alerts >= $limit) {
-            if ($this->submit($attempt->fresh(), 'camera_alerts')) {
-                $result['action'] = 'submitted';
-                $result['message'] = 'The camera raised the maximum number of allowed alerts. Your examination has been submitted.';
-            }
-
-            return $result;
-        }
-        // The alert limit is the stronger consequence, so its counter is the one the candidate sees.
-        $result['message'] = $result['warn'] ? $result['message'] : self::cameraMessage($event).' This has been recorded, and the invigilator can see it.';
-        $result['warn'] = true;
-        $result['count'] = $alerts;
-        $result['max'] = $limit;
-        $result['limit'] = 'camera';
-
-        return $result;
-    }
-
     /** The camera alert in the candidate's words. */
     private static function cameraMessage(AttemptActivityEvent $event): string
     {
         return match ($event->type) {
-            'camera_unavailable' => 'Your camera is off or not available.',
             'camera_no_face' => 'The camera cannot see your face.',
+            'camera_looking_away' => 'You have been looking away from the screen for a while.',
             'camera_multiple_faces' => 'The camera sees more than one face.',
             'camera_object' => 'The camera saw a '.(AttemptActivityEvent::CAMERA_OBJECTS[$event->meta['label'] ?? ''] ?? 'device').'.',
             default => $event->label().'.',
@@ -443,8 +413,8 @@ class ExamDeliveryService
     private static function cameraTip(string $type): string
     {
         return match ($type) {
-            'camera_unavailable' => 'Allow the camera for this site in your browser, then press the "Camera off" button at the top of the screen to turn it on.',
             'camera_no_face' => 'Sit facing the camera, with your face in good light and not covered.',
+            'camera_looking_away' => 'Keep your eyes on the examination screen. Looking at the keyboard while you type is fine.',
             'camera_multiple_faces' => 'Only you should be in view of the camera.',
             'camera_object' => 'Put phones, books and other devices away, out of view.',
             default => '',

@@ -24,13 +24,14 @@ This project is licensed under **GPL-2.0-or-later** (see `LICENSE`). Every runti
 | chart.js | MIT | Dashboard and report charts |
 | tailwindcss | MIT | Styling (build time) |
 | @fontsource-variable/inter, @fontsource/poppins, @fontsource/noto-nastaliq-urdu | SIL Open Font License 1.1 | Fonts served with the application |
-| @mediapipe/tasks-vision | Apache-2.0 | On-device face and object detection for the identity-photo check and optional camera monitoring (`resources/js/workers/vision.worker.js`). Its WebAssembly runtime is copied to `public/vendor/mediapipe/wasm/` at build time by `scripts/copy-mediapipe.js`. |
+| @mediapipe/tasks-vision | Apache-2.0 | On-device face, head-angle and object detection for the identity-photo check and optional camera monitoring (`resources/js/workers/vision.worker.js`). Its WebAssembly runtime is copied to `public/vendor/mediapipe/wasm/` at build time by `scripts/copy-mediapipe.js`. |
 
 ### Machine-learning models (served from `public/vendor/mediapipe/models/`)
 
 | File | Model | Source | Licence | SHA-256 |
 |---|---|---|---|---|
 | `blaze_face_short_range.tflite` (225 KB) | BlazeFace short-range face detector, float16 | `https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/` | Apache-2.0 (MediaPipe model card) | `b4578f35940bf5a1a655214a1cce5cab13eba73c1297cd78e1a04c2380b0152f` |
+| `face_landmarker.task` (3.6 MB) | Face Landmarker (face detector and 478-point face mesh; the blendshape model it contains is not used), float16 | `https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/` | Apache-2.0 (MediaPipe model card) | `64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff` |
 | `efficientdet_lite0.tflite` (4.4 MB) | EfficientDet-Lite0 object detector (COCO labels), int8 | `https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/1/` | Apache-2.0 (MediaPipe model card) | `0720bf247bd76e6594ea28fa9c6f7c5242be774818997dbbeffc4da460c723bb` |
 
 **MediaPipe usage metrics.** MediaPipe Tasks normally sends usage metrics to Google (see `node_modules/@mediapipe/tasks-vision/NOTICE`) and has no option to switch this off. In this project MediaPipe runs only inside a Web Worker whose `fetch` and `XMLHttpRequest` refuse every other origin (`resources/js/workers/network-guard.js`), so no metrics leave the browser. Keep it that way when updating the package.

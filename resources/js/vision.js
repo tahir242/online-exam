@@ -12,12 +12,14 @@ export class Vision {
         this.waiting = new Map();
         this.ready = null;
         this.objects = false;
+        this.pose = false;
     }
 
-    /** Start the worker and load the models (face always, objects when asked). */
-    start({ objects = false } = {}) {
-        if (this.ready && (this.objects || !objects)) return this.ready;
+    /** Start the worker and load the models (face always; objects and head pose when asked). */
+    start({ objects = false, pose = false } = {}) {
+        if (this.ready && (this.objects || !objects) && (this.pose || !pose)) return this.ready;
         this.objects = this.objects || objects;
+        this.pose = this.pose || pose;
         if (!this.worker) {
             // A classic worker: Vite bundles it as one script, and MediaPipe can importScripts() its runtime per model.
             this.worker = new Worker(new URL('./workers/vision.worker.js', import.meta.url));
@@ -32,17 +34,17 @@ export class Vision {
                 this.waiting.clear();
             };
         }
-        this.ready = this.call({ type: 'init', base: this.base, objects: this.objects });
+        this.ready = this.call({ type: 'init', base: this.base, objects: this.objects, pose: this.pose });
 
         return this.ready;
     }
 
     /** Analyse one frame. `source` is anything createImageBitmap accepts (video, image, Blob). */
-    async detect(source, { objects = false } = {}) {
-        await this.start({ objects });
+    async detect(source, { objects = false, pose = false } = {}) {
+        await this.start({ objects, pose });
         const bitmap = await createImageBitmap(source);
 
-        return this.call({ type: 'detect', bitmap, objects }, [bitmap]);
+        return this.call({ type: 'detect', bitmap, objects, pose }, [bitmap]);
     }
 
     call(message, transfer = []) {
@@ -60,6 +62,23 @@ export class Vision {
         this.ready = null;
     }
 }
+
+// Looking away: degrees from the candidate's usual head position (see exam-camera.js).
+export const TURN_LIMIT = 30;
+export const TILT_LIMIT = 25;
+
+/** 'sideways' | 'down' | 'up' when the head is turned away from the baseline, otherwise null. */
+export function lookingAway(pose, base, typing = false) {
+    const turn = pose.yaw - base.yaw;
+    const tilt = pose.pitch - base.pitch;
+    if (Math.abs(turn) > TURN_LIMIT) return 'sideways';
+    if (tilt > TILT_LIMIT && !typing) return 'down';
+    if (tilt < -TILT_LIMIT) return 'up';
+
+    return null;
+}
+
+export const median = (values) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
 
 /**
  * Check an identity photo before upload.

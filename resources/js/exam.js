@@ -45,8 +45,12 @@ document.addEventListener('alpine:init', () => {
         multiWindow: false,  // this attempt is open in another tab, window or device
         channel: null,
         tabId: null,
-        camera: null,        // null (not used) | starting | ok | no_face | multiple_faces | off
+        camera: null,        // null (not used) | starting | ok | no_face | multiple_faces | looking_away | off
         cameraMonitor: null,
+        /** The examination requires the camera and it is off: the screen is covered until it is back. */
+        get cameraBlocked() {
+            return Boolean(config.camera?.required) && this.camera === 'off';
+        },
 
         init() {
             const data = JSON.parse(document.getElementById('exam-payload').textContent);
@@ -73,7 +77,7 @@ document.addEventListener('alpine:init', () => {
 
         /** Optional on-device camera monitoring (resources/js/exam-camera.js). Reports events, never images. */
         async startCamera() {
-            if (this.camera === 'starting' || ['ok', 'no_face', 'multiple_faces'].includes(this.camera)) return; // already running
+            if (this.camera === 'starting' || ['ok', 'no_face', 'multiple_faces', 'looking_away'].includes(this.camera)) return; // already running
             this.cameraMonitor?.stop();
             this.camera = 'starting';
             try {
@@ -81,6 +85,7 @@ document.addEventListener('alpine:init', () => {
                 this.cameraMonitor = await startCameraMonitor({
                     base: config.camera.base,
                     objects: config.camera.objects,
+                    lookingAway: config.camera.lookingAway,
                     evidence: config.camera.evidence,
                     report: (type, meta, photo) => this.cameraEvent(type, meta, photo),
                     onState: (state) => { this.camera = state; },
@@ -107,7 +112,7 @@ document.addEventListener('alpine:init', () => {
                 this.finish();
                 return;
             }
-            if (r.warn) this.warning = { message: r.message, count: r.count, max: r.max || config.maxViolations, kind: r.kind, limit: r.limit, tip: r.tip };
+            if (r.warn) this.warning = { message: r.message, count: r.count, max: r.max || config.maxViolations, kind: r.kind, tip: r.tip };
         },
         async uploadSnapshot(eventId, photo) {
             try {

@@ -34,7 +34,7 @@ class CameraEvidenceTest extends TestCase
     {
         $student = $this->makeUser(User::ROLE_STUDENT);
         $this->register($student, $exam);
-        $this->actingAs($student)->post(route('student.exam.start', $exam), ['confirm_identity' => 1, 'agree' => 1])->assertRedirect();
+        $this->actingAs($student)->post(route('student.exam.start', $exam), ['confirm_identity' => 1, 'agree' => 1, 'camera_consent' => 1, 'camera_ready' => 1])->assertRedirect();
 
         return [$student, ExamAttempt::where('user_id', $student->id)->where('exam_id', $exam->id)->firstOrFail()];
     }
@@ -58,50 +58,94 @@ class CameraEvidenceTest extends TestCase
         return CameraSnapshot::where('attempt_activity_event_id', $r->json('event_id'))->sole();
     }
 
-    public function test_camera_alerts_count_as_violations_when_the_exam_says_so(): void
+    public function test_camera_alerts_are_activity_events_under_the_exam_policy(): void
     {
-        $exam = $this->makeExam(['camera_monitoring' => true, 'camera_counts_as_violation' => true, 'violation_warning_threshold' => 1, 'max_violations' => 2, 'violation_action' => 'auto_submit']);
+        $exam = $this->makeExam(['camera_monitoring' => true, 'violation_warning_threshold' => 1, 'max_violations' => 3, 'violation_action' => 'auto_submit']);
         [$student, $attempt] = $this->start($exam);
 
         $this->actingAs($student)->postJson(route('attempt.event', $attempt), ['type' => 'camera_on'])->assertJson(['warn' => false]);
-        $first = $this->actingAs($student)->postJson(route('attempt.event', $attempt), ['type' => 'camera_no_face'])->assertOk()->assertJson(['warn' => true, 'count' => 1]);
-        $this->assertSame('The camera cannot see your face. This counts as a violation, and the invigilator can see it.', $first->json('message'));
-        $this->assertSame('camera', $first->json('kind'));
+        $first = $this->actingAs($student)->postJson(route('attempt.event', $attempt), ['type' => 'camera_no_face'])
+            ->assertOk()->assertJson(['warn' => true, 'count' => 1, 'max' => 3, 'kind' => 'camera']);
+        $this->assertSame('The camera cannot see your face. This is recorded as an activity event, and the invigilator can see it.', $first->json('message'));
         $this->assertSame(1, $attempt->fresh()->violation_count);
 
+        // Camera alerts and browser events share one count.
+        $this->actingAs($student)->postJson(route('attempt.event', $attempt), ['type' => 'tab_hidden'])->assertJson(['count' => 2, 'kind' => 'activity']);
         $this->actingAs($student)->postJson(route('attempt.event', $attempt), ['type' => 'camera_multiple_faces'])->assertJson(['action' => 'submitted']);
         $attempt->refresh();
         $this->assertSame('auto_submitted', $attempt->status);
         $this->assertSame('violations', $attempt->submit_reason);
-    }
-
-    public function test_the_exam_is_submitted_after_the_camera_alert_limit(): void
-    {
-        $exam = $this->makeExam(['camera_monitoring' => true, 'camera_max_alerts' => 2, 'max_violations' => 0]);
-        [$student, $attempt] = $this->start($exam);
-
-        $this->actingAs($student)->postJson(route('attempt.event', $attempt), ['type' => 'camera_unavailable', 'reason' => 'no_camera'])
-            ->assertOk()->assertJson(['warn' => true, 'count' => 1, 'max' => 2, 'action' => null]);
-        $this->actingAs($student)->postJson(route('attempt.event', $attempt), ['type' => 'camera_no_face'])->assertJson(['action' => 'submitted']);
-
-        $attempt->refresh();
-        $this->assertSame('auto_submitted', $attempt->status);
-        $this->assertSame('camera_alerts', $attempt->submit_reason);
-        $this->assertSame(0, $attempt->violation_count, 'Not counted as violations unless the exam says so.');
 
         // Further alerts after submission change nothing.
         $this->actingAs($student)->postJson(route('attempt.event', $attempt), ['type' => 'camera_no_face'])->assertJson(['action' => null, 'warn' => false]);
+        $this->assertSame(3, $attempt->fresh()->violation_count);
     }
 
-    public function test_alerts_stay_informational_by_default(): void
+    public function test_camera_monitoring_needs_the_camera_test_before_starting(): void
     {
-        [$student, $attempt] = $this->start($this->makeExam(['camera_monitoring' => true, 'max_violations' => 1, 'violation_action' => 'auto_submit']));
+        $student = $this->makeUser(User::ROLE_STUDENT);
+        $exam = $this->makeExam(['camera_monitoring' => true]);
+        $this->register($student, $exam);
+        $this->assertTrue($exam->cameraRequired());
 
-        foreach (range(1, 3) as $_) {
-            $this->actingAs($student)->postJson(route('attempt.event', $attempt), ['type' => 'camera_no_face'])
-                ->assertJson(['warn' => false, 'action' => null, 'evidence' => false]);
+        $this->actingAs($student)->get(route('student.exam.show', $exam))->assertOk()->assertSee('A working camera is needed');
+        $this->actingAs($student)->post(route('student.exam.start', $exam), ['confirm_identity' => 1, 'agree' => 1, 'camera_consent' => 1])
+            ->assertSessionHasErrors('camera_ready');
+        $this->assertSame(0, ExamAttempt::where('exam_id', $exam->id)->count());
+        $this->actingAs($student)->post(route('student.exam.start', $exam), ['confirm_identity' => 1, 'agree' => 1, 'camera_consent' => 1, 'camera_ready' => 1])
+            ->assertRedirect();
+
+        // Without camera monitoring nothing changes.
+        $plain = $this->makeExam();
+        $this->register($student, $plain);
+        $this->assertFalse($plain->cameraRequired());
+        $this->actingAs($student)->get(route('student.exam.show', $plain))->assertDontSee('Camera test');
+        $this->actingAs($student)->post(route('student.exam.start', $plain), ['confirm_identity' => 1, 'agree' => 1])->assertRedirect()->assertSessionHasNoErrors();
+    }
+
+    public function test_candidates_agree_to_camera_monitoring_before_starting(): void
+    {
+        $student = $this->makeUser(User::ROLE_STUDENT);
+        $plain = $this->makeExam(['camera_monitoring' => true]);
+        $this->register($student, $plain);
+        $this->actingAs($student)->get(route('student.exam.show', $plain))->assertOk()
+            ->assertSee('No video is recorded, sent or stored.')->assertSee('No photos are taken or saved.')
+            ->assertSee('I agree to camera monitoring for this examination');
+
+        $this->actingAs($student)->post(route('student.exam.start', $plain), ['confirm_identity' => 1, 'agree' => 1, 'camera_ready' => 1])
+            ->assertSessionHasErrors('camera_consent');
+        $this->assertSame(0, ExamAttempt::where('exam_id', $plain->id)->count());
+
+        $this->actingAs($student)->post(route('student.exam.start', $plain), ['confirm_identity' => 1, 'agree' => 1, 'camera_consent' => 1, 'camera_ready' => 1])->assertRedirect();
+        $attempt = ExamAttempt::where('exam_id', $plain->id)->sole();
+        $consent = AttemptActivityEvent::where('exam_attempt_id', $attempt->id)->where('type', 'consented_camera')->sole();
+        $this->assertSame('Agreed to camera monitoring', $consent->label());
+        $this->assertSame(0, $attempt->fresh()->violation_count);
+
+        // With evidence photos the notice says so, with who sees them and when they are deleted.
+        $evidence = $this->evidenceExam();
+        $this->register($student, $evidence);
+        $this->actingAs($student)->get(route('student.exam.show', $evidence))->assertOk()
+            ->assertSee('one still photo is saved as evidence', false)->assertDontSee('No photos are taken or saved.')
+            ->assertSee(config('examination.exam.camera_evidence_days').' days after the examination');
+
+        // Examinations without the camera ask nothing.
+        $none = $this->makeExam();
+        $this->register($student, $none);
+        $this->actingAs($student)->get(route('student.exam.show', $none))->assertOk()->assertDontSee('camera monitoring');
+    }
+
+    public function test_camera_off_is_never_counted_or_submitted(): void
+    {
+        $exam = $this->makeExam(['camera_monitoring' => true, 'max_violations' => 1, 'violation_action' => 'auto_submit']);
+        [$student, $attempt] = $this->start($exam);
+
+        foreach (['denied', 'no_camera', 'ended'] as $reason) {
+            $this->actingAs($student)->postJson(route('attempt.event', $attempt), ['type' => 'camera_unavailable', 'reason' => $reason])
+                ->assertOk()->assertJson(['warn' => false, 'action' => null, 'status' => 'in_progress']);
         }
-        $this->assertSame('in_progress', $attempt->fresh()->status);
+        $this->assertSame(0, $attempt->fresh()->violation_count);
+        $this->actingAs($student)->get(route('attempt.take', $attempt))->assertOk()->assertSee('Turn your camera on to continue');
     }
 
     public function test_an_evidence_photo_is_stored_privately_with_its_hash(): void
@@ -145,7 +189,7 @@ class CameraEvidenceTest extends TestCase
 
     public function test_the_photo_of_the_alert_that_ended_the_attempt_is_still_accepted(): void
     {
-        [$student, $attempt] = $this->start($this->evidenceExam(['camera_max_alerts' => 1]));
+        [$student, $attempt] = $this->start($this->evidenceExam(['max_violations' => 1, 'violation_action' => 'auto_submit']));
         $snapshot = $this->alertWithPhoto($student, $attempt);
 
         $this->assertSame('auto_submitted', $attempt->fresh()->status);
@@ -171,6 +215,28 @@ class CameraEvidenceTest extends TestCase
         $this->actingAs($assigned)->get(route('monitoring.attempt', $attempt))->assertOk()->assertSee('Camera evidence')->assertSee('Phone seen by camera');
     }
 
+    public function test_thumbnails_are_small_staff_only_and_logged_once_an_hour(): void
+    {
+        $exam = $this->evidenceExam();
+        [$student, $attempt] = $this->start($exam);
+        $snapshot = $this->alertWithPhoto($student, $attempt);
+        $assigned = $this->makeUser(User::ROLE_INVIGILATOR);
+        $exam->staff()->attach($assigned->id, ['role' => 'invigilator']);
+
+        $thumb = $this->actingAs($assigned)->get(route('monitoring.snapshot.thumbnail', $snapshot))->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        $this->assertSame(320, getimagesizefromstring($thumb->getContent())[0]);
+        $this->actingAs($assigned)->get(route('monitoring.snapshot.thumbnail', $snapshot))->assertOk();
+        $this->assertSame(1, AuditLog::where('event', 'camera.snapshot_previewed')->where('user_id', $assigned->id)->count());
+        $this->assertSame(0, AuditLog::where('event', 'camera.snapshot_viewed')->count());
+
+        $this->actingAs($this->makeUser(User::ROLE_INVIGILATOR))->get(route('monitoring.snapshot.thumbnail', $snapshot))->assertForbidden();
+        $this->actingAs($student)->get(route('monitoring.snapshot.thumbnail', $snapshot))->assertForbidden();
+
+        // The candidate page shows the record in tabs, with thumbnails.
+        $this->actingAs($assigned)->get(route('monitoring.attempt', $attempt))->assertOk()
+            ->assertSee('role="tablist"', false)->assertSee('Camera evidence')->assertSee('Incidents')->assertSee('Timeline')->assertSee('thumbnail');
+    }
+
     public function test_dismissing_deletes_the_photo_and_confirming_records_an_incident(): void
     {
         $exam = $this->evidenceExam();
@@ -181,7 +247,7 @@ class CameraEvidenceTest extends TestCase
 
         // The live monitor points to the candidate with photos to review; the candidate page lists them without loading images.
         $this->actingAs($admin)->get(route('monitoring.exam', $exam))->assertOk()->assertSee('2 to review')->assertSee('camera photos to review');
-        $this->actingAs($admin)->get(route('monitoring.attempt', $attempt))->assertOk()->assertSee('2 to review')
+        $this->actingAs($admin)->get(route('monitoring.attempt', $attempt))->assertOk()->assertSee('2<span class="sr-only"> to review</span>', false)
             ->assertDontSee('<img src="'.route('monitoring.snapshot', $wrong), false);
 
         // From the viewer, a decision returns to the review list and opens the next photo.
@@ -209,6 +275,21 @@ class CameraEvidenceTest extends TestCase
         $this->actingAs($student)->get(route('attempt.finished', $attempt))->assertOk()
             ->assertDontSee('camera-evidence')->assertDontSee(route('monitoring.snapshot', $real))->assertDontSee('incident');
         $this->actingAs($student)->get(route('student.exams'))->assertOk()->assertDontSee('evidence');
+    }
+
+    public function test_looking_away_takes_a_photo_and_counts_as_an_event(): void
+    {
+        $exam = $this->evidenceExam(['camera_detect_looking_away' => true, 'max_violations' => 2, 'violation_action' => 'auto_submit']);
+        [$student, $attempt] = $this->start($exam);
+
+        $first = $this->actingAs($student)->postJson(route('attempt.event', $attempt), ['type' => 'camera_looking_away', 'direction' => 'sideways'])
+            ->assertOk()->assertJson(['evidence' => true, 'warn' => true, 'count' => 1, 'max' => 2, 'kind' => 'camera']);
+        $this->assertStringStartsWith('You have been looking away from the screen', $first->json('message'));
+        $this->assertStringContainsString('keyboard', $first->json('tip'));
+        $this->actingAs($student)->post(route('attempt.snapshot', $attempt), ['event_id' => $first->json('event_id'), 'image' => $this->photo()], ['Accept' => 'application/json'])->assertCreated();
+
+        $this->actingAs($student)->postJson(route('attempt.event', $attempt), ['type' => 'camera_looking_away', 'direction' => 'down'])->assertJson(['action' => 'submitted']);
+        $this->assertSame('violations', $attempt->fresh()->submit_reason);
     }
 
     public function test_dismissed_photos_do_not_count_toward_the_photo_cap(): void
@@ -268,26 +349,27 @@ class CameraEvidenceTest extends TestCase
             'violation_warning_threshold' => 1, 'max_violations' => 0, 'violation_action' => 'record', 'status' => 'draft',
         ], $over);
 
-        $this->actingAs($admin)->post(route('admin.exams.store'), $form(['code' => 'EV-1', 'camera_monitoring' => 1, 'camera_evidence' => 1, 'camera_counts_as_violation' => 1, 'camera_max_alerts' => 5]))->assertSessionHasNoErrors();
-        $this->assertDatabaseHas('exams', ['code' => 'EV-1', 'camera_evidence' => true, 'camera_counts_as_violation' => true, 'camera_max_alerts' => 5]);
+        $this->actingAs($admin)->post(route('admin.exams.store'), $form(['code' => 'EV-1', 'camera_monitoring' => 1, 'camera_evidence' => 1]))->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('exams', ['code' => 'EV-1', 'camera_evidence' => true]);
 
-        $this->actingAs($admin)->post(route('admin.exams.store'), $form(['code' => 'EV-2', 'camera_monitoring' => 0, 'camera_evidence' => 1, 'camera_counts_as_violation' => 1, 'camera_max_alerts' => 5]))->assertSessionHasNoErrors();
-        $this->assertDatabaseHas('exams', ['code' => 'EV-2', 'camera_evidence' => false, 'camera_counts_as_violation' => false, 'camera_max_alerts' => 0]);
-
-        $this->actingAs($admin)->post(route('admin.exams.store'), $form(['code' => 'EV-3', 'camera_monitoring' => 1, 'camera_max_alerts' => 500]))->assertSessionHasErrors('camera_max_alerts');
+        $this->actingAs($admin)->post(route('admin.exams.store'), $form(['code' => 'EV-2', 'camera_monitoring' => 0, 'camera_evidence' => 1]))->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('exams', ['code' => 'EV-2', 'camera_evidence' => false]);
     }
 
-    public function test_candidates_are_told_about_photos_and_consequences_before_starting(): void
+    public function test_the_start_page_shows_only_the_camera_test_and_the_exam_help_explains_photos_and_consequences(): void
     {
-        $exam = $this->evidenceExam(['camera_counts_as_violation' => true, 'camera_max_alerts' => 3]);
+        $exam = $this->evidenceExam(['max_violations' => 3, 'violation_action' => 'auto_submit']);
         $student = $this->makeUser(User::ROLE_STUDENT);
         $this->register($student, $exam);
 
         $this->actingAs($student)->get(route('student.exam.show', $exam))->assertOk()
-            ->assertSee('One still photo is saved at each alert')
-            ->assertSee('Each alert counts as a violation.')
-            ->assertSee('After 3 alerts your examination is submitted automatically.')
-            ->assertSee('your camera is off')
-            ->assertDontSee('Nothing is recorded');
+            ->assertSee('Camera test')->assertSee('Test my camera')
+            ->assertSee('This examination uses your camera');
+
+        [$candidate, $attempt] = $this->start($exam);
+        $this->actingAs($candidate)->get(route('attempt.take', $attempt))->assertOk()
+            ->assertSee('one still photo is saved as evidence at each camera alert')
+            ->assertSee('Each camera alert is recorded as an activity event')
+            ->assertSee('After 3 times, your examination is', false);
     }
 }

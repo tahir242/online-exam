@@ -19,7 +19,7 @@
         'heartbeat' => max(10, $heartbeat),
         'requireFullscreen' => (bool) $exam->require_fullscreen,
         'maxViolations' => (int) $exam->max_violations,
-        'camera' => $exam->camera_monitoring ? ['base' => asset('vendor/mediapipe'), 'objects' => (bool) $exam->camera_detect_objects, 'evidence' => (bool) $exam->camera_evidence] : null,
+        'camera' => $exam->camera_monitoring ? ['base' => asset('vendor/mediapipe'), 'objects' => (bool) $exam->camera_detect_objects, 'lookingAway' => (bool) $exam->camera_detect_looking_away, 'required' => $exam->cameraRequired(), 'evidence' => (bool) $exam->camera_evidence] : null,
         'finishedUrl' => route('attempt.finished', $attempt),
         'urls' => [
             'state' => route('attempt.state', $attempt), 'save' => route('attempt.save', $attempt),
@@ -45,9 +45,9 @@
              on every screen size (the label is shortened on phones). When the camera is off it retries on click. --}}
         <button type="button" x-show="camera" x-cloak class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-xs font-medium enabled:hover:bg-white/25 disabled:cursor-default"
                 :disabled="camera !== 'off'" @click="startCamera()" :title="camera === 'off' ? 'Turn the camera on' : ''" aria-live="polite">
-            <span class="size-2 rounded-full" :class="{ 'bg-emerald-300': camera === 'ok', 'bg-sky-300': camera === 'starting', 'bg-amber-300': camera === 'no_face' || camera === 'multiple_faces', 'bg-slate-300': camera === 'off' }"></span>
-            <span class="hidden md:inline" x-text="{ starting: 'Starting camera…', ok: 'Camera on', no_face: 'Camera: face not visible', multiple_faces: 'Camera: more than one face', off: 'Camera off – turn on' }[camera]"></span>
-            <span class="md:hidden" x-text="{ starting: 'Camera…', ok: 'Camera on', no_face: 'No face', multiple_faces: '2+ faces', off: 'Camera off' }[camera]"></span>
+            <span class="size-2 rounded-full" :class="{ 'bg-emerald-300': camera === 'ok', 'bg-sky-300': camera === 'starting', 'bg-amber-300': camera === 'no_face' || camera === 'multiple_faces' || camera === 'looking_away', 'bg-slate-300': camera === 'off' }"></span>
+            <span class="hidden md:inline" x-text="{ starting: 'Starting camera…', ok: 'Camera on', no_face: 'Camera: face not visible', multiple_faces: 'Camera: more than one face', looking_away: 'Camera: looking away', off: 'Camera off – turn on' }[camera]"></span>
+            <span class="md:hidden" x-text="{ starting: 'Camera…', ok: 'Camera on', no_face: 'No face', multiple_faces: '2+ faces', looking_away: 'Looking away', off: 'Camera off' }[camera]"></span>
         </button>
 
         <div class="hidden items-center gap-2.5 sm:flex">
@@ -269,6 +269,20 @@
         </div>
     </div>
 
+    {{-- Camera required but off: the examination is covered until the camera is back (the timer keeps running).
+         Camera off is never counted or submitted; the invigilator sees it. --}}
+    <div x-show="cameraBlocked" x-cloak class="fixed inset-0 z-50 grid place-items-center bg-slate-900/80 p-4" role="alertdialog" aria-modal="true" aria-labelledby="camera-off-title">
+        <div class="card w-full max-w-md">
+            <div class="card-body space-y-3 text-center">
+                <x-icon name="camera" class="mx-auto size-10 text-amber-600" />
+                <p id="camera-off-title" class="font-display text-lg font-semibold">Turn your camera on to continue</p>
+                <p class="text-sm text-slate-700">This examination needs your camera. Your answers are saved, but the time keeps running.</p>
+                <p class="rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-900">If your browser asks, choose <strong>Allow</strong>. If it does not ask, allow the camera for this site in the browser's address bar or settings, then try again.</p>
+                <button type="button" class="btn-primary" @click="startCamera()" :disabled="camera === 'starting'" x-text="camera === 'starting' ? 'Starting camera…' : 'Turn camera on'">Turn camera on</button>
+            </div>
+        </div>
+    </div>
+
     {{-- Activity warning --}}
     <div x-show="warning" class="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4" role="alertdialog" aria-modal="true">
         <div class="card w-full max-w-md border-amber-300">
@@ -278,8 +292,7 @@
                 <p class="font-display text-lg font-semibold" x-text="warning?.kind === 'camera' ? 'Camera alert' : 'Please stay on the examination screen'">Please stay on the examination screen</p>
                 <p class="text-sm text-slate-700" x-text="warning?.message"></p>
                 <p class="rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-900" x-show="warning?.tip" x-text="warning?.tip" x-cloak></p>
-                <p class="text-xs text-slate-500" x-show="warning?.max && warning?.limit !== 'camera'">Recorded: <span x-text="warning?.count"></span> of <span x-text="warning?.max"></span> allowed.</p>
-                <p class="text-sm font-medium text-amber-900" x-show="warning?.max && warning?.limit === 'camera'" x-cloak>Camera alerts: <span x-text="warning?.count"></span> of <span x-text="warning?.max"></span>. At <span x-text="warning?.max"></span> your examination is submitted automatically.</p>
+                <p class="text-xs text-slate-500" x-show="warning?.max">Recorded: <span x-text="warning?.count"></span> of <span x-text="warning?.max"></span> allowed.</p>
                 <button type="button" class="btn-primary" @click="warning = null; event('warning_shown')">I understand – continue</button>
             </div>
         </div>

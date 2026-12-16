@@ -105,9 +105,13 @@ class AttemptController extends Controller
             'label' => ['nullable', 'required_if:type,camera_object', Rule::in(array_keys(AttemptActivityEvent::CAMERA_OBJECTS))],
             'score' => ['nullable', 'numeric', 'between:0,1'],
             'reason' => ['nullable', 'in:denied,no_camera,not_supported,ended'],
+            'direction' => ['nullable', 'required_if:type,camera_looking_away', Rule::in(array_keys(AttemptActivityEvent::LOOKING_DIRECTIONS))],
         ]);
         if ($data['type'] === 'camera_object' && ! $attempt->exam->camera_detect_objects) {
             return response()->json(['message' => 'Object detection is not enabled for this examination.'], 422);
+        }
+        if ($data['type'] === 'camera_looking_away' && ! $attempt->exam->camera_detect_looking_away) {
+            return response()->json(['message' => 'Looking-away detection is not enabled for this examination.'], 422);
         }
         // The camera monitor sends at most a few events a minute; a tighter cap keeps a faulty or
         // tampered client from filling the attempt's timeline (answers keep the shared exam limit).
@@ -124,6 +128,7 @@ class AttemptController extends Controller
             'label' => $data['type'] === 'camera_object' ? $data['label'] : null,
             'score' => $data['type'] === 'camera_object' && isset($data['score']) ? round((float) $data['score'], 2) : null,
             'reason' => $data['type'] === 'camera_unavailable' ? ($data['reason'] ?? null) : null,
+            'direction' => $data['type'] === 'camera_looking_away' ? $data['direction'] : null,
         ], fn ($v) => $v !== null);
         $result = $this->delivery->recordActivity($attempt, $data['type'], $meta, $data['client_time'] ?? null);
         // Ask the browser for an evidence photo of this alert when the examination keeps them.

@@ -15,6 +15,8 @@ use App\Services\Monitoring\MonitoringService;
 use App\Support\Format;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
@@ -63,8 +65,8 @@ class MonitoringController extends Controller
 
         return view('monitoring.attempt', [
             'attempt' => $attempt,
-            'events' => AttemptActivityEvent::where('exam_attempt_id', $attempt->id)->orderBy('id')->get(),
-            'snapshots' => CameraSnapshot::with(['event', 'reviewer:id,name'])->where('exam_attempt_id', $attempt->id)->orderBy('id')->get(),
+            'events' => AttemptActivityEvent::where('exam_attempt_id', $attempt->id)->orderByDesc('id')->get(),
+            'snapshots' => CameraSnapshot::with(['event', 'reviewer:id,name'])->where('exam_attempt_id', $attempt->id)->orderByDesc('id')->get(),
             'incidents' => ExamIncident::with('reporter:id,name')->where('exam_attempt_id', $attempt->id)->latest()->get(),
             'answered' => $attempt->attemptQuestions()->where(fn ($q) => $q->whereNotNull('selected_option_ids')->orWhereNotNull('answer_text'))->count(),
             'review' => $attempt->attemptQuestions()->where('is_marked_for_review', true)->count(),
@@ -80,6 +82,33 @@ class MonitoringController extends Controller
         $audit->log('camera.snapshot_viewed', $snapshot);
 
         return self::image($snapshot);
+    }
+
+    /**
+     * A small copy of an evidence photo for the thumbnail grid. Seeing thumbnails is audit-logged once an
+     * hour per person and photo, so paging through the grid does not flood the log; opening the full photo
+     * is logged every time.
+     */
+    public function thumbnail(CameraSnapshot $snapshot, AuditLogger $audit): Response
+    {
+        Gate::authorize('monitor', $snapshot->attempt);
+        abort_unless($snapshot->hasImage() && Storage::disk(CameraSnapshot::DISK)->exists($snapshot->path), 404);
+        if (Cache::add('snapshot.previewed.'.auth()->id().'.'.$snapshot->id, true, now()->addHour())) {
+            $audit->log('camera.snapshot_previewed', $snapshot);
+        }
+
+        $bytes = Storage::disk(CameraSnapshot::DISK)->get($snapshot->path);
+        $image = @imagecreatefromstring((string) $bytes);
+        if ($image !== false && imagesx($image) > 320) {
+            $small = imagescale($image, 320);
+            if ($small !== false) {
+                ob_start();
+                imagejpeg($small, null, 75);
+                $bytes = (string) ob_get_clean();
+            }
+        }
+
+        return response($bytes, 200, ['Content-Type' => 'image/jpeg', 'Cache-Control' => 'private, max-age=300', 'X-Content-Type-Options' => 'nosniff']);
     }
 
     /**
@@ -167,6 +196,23 @@ class MonitoringController extends Controller
         }
 
         return back()->with('success', 'The attempt has been ended and submitted. Answers saved so far will be evaluated.');
+    }
+
+    public function reopen(Request $request, ExamAttempt $attempt): RedirectResponse
+    {
+        Gate::authorize('monitor', $attempt);
+        abort_unless($request->user()->can('incidents.manage'), 403);
+        $data = $request->validate([
+            'minutes' => ['nullable', 'integer', 'min:0', 'max:120'],
+            'reason' => ['required', 'string', 'min:5', 'max:1000'],
+        ], ['reason.required' => 'A reason is required to reopen an attempt.']);
+        try {
+            $this->monitoring->reopen($attempt, $request->user(), (int) ($data['minutes'] ?? 0), $data['reason']);
+        } catch (ExamRuleException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', 'The attempt is open again. The candidate can continue from the examination page with their saved answers.');
     }
 
     public function extend(Request $request, ExamAttempt $attempt): RedirectResponse

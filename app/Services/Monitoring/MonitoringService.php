@@ -2,7 +2,9 @@
 
 namespace App\Services\Monitoring;
 
+use App\Models\AnswerEvaluation;
 use App\Models\AttemptActivityEvent;
+use App\Models\AttemptQuestion;
 use App\Models\CameraSnapshot;
 use App\Models\Exam;
 use App\Models\ExamAttempt;
@@ -89,6 +91,7 @@ class MonitoringService
                         $row['camera'] = match ($camera[$a->id] ?? null) {
                             'camera_on', 'camera_restored' => 'ok',
                             'camera_no_face' => 'no_face',
+                            'camera_looking_away' => 'looking_away',
                             'camera_multiple_faces' => 'multiple_faces',
                             default => 'off',
                         };
@@ -117,7 +120,7 @@ class MonitoringService
     public function recentEvents(Exam $exam, int $limit = 30)
     {
         return AttemptActivityEvent::with('user:id,name,username')->where('exam_id', $exam->id)
-            ->whereIn('type', array_merge(AttemptActivityEvent::VIOLATION_TYPES, AttemptActivityEvent::CAMERA_ALERTS, ['started', 'submitted', 'resumed', 'time_extended', 'terminated']))
+            ->whereIn('type', array_merge(AttemptActivityEvent::VIOLATION_TYPES, AttemptActivityEvent::CAMERA_ALERTS, ['started', 'submitted', 'resumed', 'time_extended', 'terminated', 'reopened']))
             ->latest('id')->take($limit)->get();
     }
 
@@ -133,6 +136,62 @@ class MonitoringService
             $this->delivery->logEvent($attempt, 'terminated', ['by' => $by->id]);
         });
         $this->audit->log('attempt.terminated', $attempt, [], ['user_id' => $attempt->user_id], $reason, $by->id);
+        $this->forget($attempt->exam);
+    }
+
+    /**
+     * Why a submitted attempt cannot be reopened, or null when it can: only attempts the candidate
+     * submitted or that were submitted automatically, before any examiner marking or result review.
+     */
+    public function reopenBlocker(ExamAttempt $attempt): ?string
+    {
+        if (! in_array($attempt->status, ['submitted', 'auto_submitted'], true)) {
+            return $attempt->status === 'terminated' ? 'An attempt ended by an invigilator cannot be reopened.' : 'Only a submitted attempt can be reopened.';
+        }
+        if (! in_array($attempt->result_status, ['pending', 'evaluating', 'under_review'], true)) {
+            return 'The result of this attempt has already been reviewed.';
+        }
+        $marked = AnswerEvaluation::where('stage', '!=', 'recalculation')
+            ->whereIn('attempt_question_id', AttemptQuestion::where('exam_attempt_id', $attempt->id)->select('id'))->exists();
+
+        return $marked ? 'An examiner has already marked answers of this attempt.' : null;
+    }
+
+    /**
+     * Let the candidate continue a submitted attempt (for example one submitted by mistake). Saved answers
+     * are kept; automatic marks and the result summary are cleared, so the next submission is scored afresh.
+     * Activity and camera alert counts are kept. When the time is over, $minutes must give the candidate time.
+     */
+    public function reopen(ExamAttempt $attempt, User $by, int $minutes, string $reason): void
+    {
+        if ($blocker = $this->reopenBlocker($attempt)) {
+            throw new ExamRuleException($blocker);
+        }
+        DB::transaction(function () use ($attempt, $by, $minutes, $reason) {
+            // Checked again under the attempt lock: marking (ResultService::mark) takes the same lock, so a
+            // mark saved while this request waited is visible here and blocks the reopening.
+            $locked = ExamAttempt::whereKey($attempt->id)->lockForUpdate()->first();
+            if ($blocker = $this->reopenBlocker($locked)) {
+                throw new ExamRuleException($blocker);
+            }
+            $deadline = $minutes > 0 ? $locked->deadline_at->copy()->max(now())->addMinutes($minutes) : $locked->deadline_at;
+            if ($deadline->lte(now()->addMinute())) {
+                throw new ExamRuleException('The time of this attempt is over. Give the candidate some minutes to continue.');
+            }
+            $old = ['status' => $locked->status, 'submit_reason' => $locked->submit_reason, 'deadline_at' => $locked->deadline_at->toIso8601String()];
+            $locked->forceFill([
+                'status' => 'in_progress', 'submitted_at' => null, 'submit_reason' => null, 'deadline_at' => $deadline,
+                'score' => null, 'max_score' => null, 'percentage' => null, 'correct_count' => null, 'incorrect_count' => null,
+                'unanswered_count' => null, 'pending_evaluation_count' => 0, 'passed' => null, 'result_status' => 'pending', 'evaluated_at' => null,
+            ])->save();
+            AttemptQuestion::where('exam_attempt_id', $locked->id)->whereNull('evaluated_by')
+                ->update(['is_correct' => null, 'awarded_marks' => null, 'evaluated_at' => null]);
+            ExamIncident::create(['exam_id' => $locked->exam_id, 'exam_attempt_id' => $locked->id, 'student_id' => $locked->user_id,
+                'reported_by' => $by->id, 'severity' => 'low', 'category' => 'reopened',
+                'description' => ($minutes > 0 ? "+{$minutes} min: " : '').$reason, 'action_taken' => 'reopened']);
+            $this->delivery->logEvent($locked, 'reopened', array_filter(['by' => $by->id, 'minutes' => $minutes ?: null]));
+            $this->audit->log('attempt.reopened', $locked, $old, ['status' => 'in_progress', 'deadline_at' => $deadline->toIso8601String()], $reason, $by->id);
+        });
         $this->forget($attempt->exam);
     }
 
