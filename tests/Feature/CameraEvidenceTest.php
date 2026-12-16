@@ -211,6 +211,21 @@ class CameraEvidenceTest extends TestCase
         $this->actingAs($student)->get(route('student.exams'))->assertOk()->assertDontSee('evidence');
     }
 
+    public function test_dismissed_photos_do_not_count_toward_the_photo_cap(): void
+    {
+        config(['examination.exam.camera_evidence_max' => 1]);
+        $exam = $this->evidenceExam();
+        [$student, $attempt] = $this->start($exam);
+        $first = $this->alertWithPhoto($student, $attempt);
+
+        // Cap reached: the next alert asks for no photo.
+        $this->actingAs($student)->postJson(route('attempt.event', $attempt), ['type' => 'camera_multiple_faces'])->assertJson(['evidence' => false]);
+
+        // Once the stored photo is dismissed (and deleted), photos are accepted again.
+        $this->actingAs($this->makeUser(User::ROLE_ADMIN))->post(route('monitoring.snapshot.review', $first), ['decision' => 'dismiss']);
+        $this->actingAs($student)->postJson(route('attempt.event', $attempt), ['type' => 'camera_no_face'])->assertJson(['evidence' => true]);
+    }
+
     public function test_candidates_cannot_review_photos(): void
     {
         $exam = $this->evidenceExam();

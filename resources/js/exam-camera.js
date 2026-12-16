@@ -14,12 +14,16 @@ const PERSIST_MS = 5000;
 const OBJECT_EVERY = 2; // object detection on every 2nd frame (about every 4 s)
 const OBJECT_COOLDOWN_MS = 30000;
 const OBJECT_SURE = 0.5; // reported at once; weaker hits (from 0.3) must be seen in two checks in a row
+const PHOTO_MAX_SIDE = 960; // the server accepts up to 1280 px and stores 960 px
 
-/** The current frame as a JPEG (taken synchronously, encoded asynchronously). */
+/** The current frame as a JPEG, scaled to fit PHOTO_MAX_SIDE (taken synchronously, encoded asynchronously). */
 function grabFrame(video) {
+    const width = video.videoWidth || 640;
+    const height = video.videoHeight || 480;
+    const scale = Math.min(1, PHOTO_MAX_SIDE / Math.max(width, height));
     const canvas = document.createElement('canvas');
-    canvas.width = video.videoWidth || 640;
-    canvas.height = video.videoHeight || 480;
+    canvas.width = Math.round(width * scale);
+    canvas.height = Math.round(height * scale);
     canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
 
     return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.8));

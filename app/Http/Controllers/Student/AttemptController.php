@@ -129,7 +129,7 @@ class AttemptController extends Controller
         // Ask the browser for an evidence photo of this alert when the examination keeps them.
         $result['evidence'] = $attempt->exam->camera_evidence
             && in_array($data['type'], AttemptActivityEvent::CAMERA_EVIDENCE, true)
-            && CameraSnapshot::where('exam_attempt_id', $attempt->id)->count() < (int) config('examination.exam.camera_evidence_max', 20);
+            && CameraSnapshot::storedFor($attempt) < (int) config('examination.exam.camera_evidence_max', 20);
 
         return response()->json($result + ['status' => $attempt->fresh()->status]);
     }
@@ -152,7 +152,7 @@ class AttemptController extends Controller
         if (! $event) {
             return response()->json(['message' => 'No recent camera alert to attach this photo to.'], 422);
         }
-        if (CameraSnapshot::where('exam_attempt_id', $attempt->id)->count() >= (int) config('examination.exam.camera_evidence_max', 20)) {
+        if (CameraSnapshot::storedFor($attempt) >= (int) config('examination.exam.camera_evidence_max', 20)) {
             return response()->json(['message' => 'The evidence photo limit for this attempt was reached.'], 429);
         }
 

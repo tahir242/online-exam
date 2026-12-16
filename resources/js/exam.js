@@ -116,13 +116,14 @@ document.addEventListener('alpine:init', () => {
                 const body = new FormData();
                 body.append('event_id', eventId);
                 body.append('image', blob, 'alert.jpg');
-                await fetch(config.urls.snapshot, {
+                const res = await fetch(config.urls.snapshot, {
                     method: 'POST',
                     credentials: 'same-origin',
                     headers: { Accept: 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content, 'X-Requested-With': 'XMLHttpRequest' },
                     body,
                     signal: AbortSignal.timeout(10000),
                 });
+                if (!res.ok) console.warn('Evidence photo refused:', res.status, await res.text().catch(() => ''));
             } catch (e) {
                 console.warn('Evidence photo not sent:', e);
             }

@@ -52,6 +52,12 @@ class CameraSnapshot extends Model
         return $this->belongsTo(ExamIncident::class, 'exam_incident_id');
     }
 
+    /** Photos of an attempt whose image is still stored (dismissed or pruned ones no longer count toward the cap). */
+    public static function storedFor(ExamAttempt $attempt): int
+    {
+        return static::where('exam_attempt_id', $attempt->id)->whereNotNull('path')->count();
+    }
+
     public function hasImage(): bool
     {
         return $this->path !== null;
