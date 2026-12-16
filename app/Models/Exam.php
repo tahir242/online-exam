@@ -30,13 +30,13 @@ class Exam extends Model
     protected $fillable = ['title', 'code', 'paper_id', 'course_id', 'academic_session_id', 'mode',
         'starts_at', 'ends_at', 'duration_minutes', 'timing_mode', 'instructions', 'max_attempts', 'passing_marks',
         'negative_marking', 'floor_score_at_zero', 'registration_requires_approval', 'result_policy',
-        'result_publish_at', 'allow_answer_review', 'require_fullscreen', 'camera_monitoring', 'camera_detect_objects', 'camera_detect_looking_away', 'camera_evidence', 'camera_counts_as_violation', 'camera_max_alerts', 'violation_warning_threshold',
+        'result_publish_at', 'allow_answer_review', 'require_fullscreen', 'camera_monitoring', 'camera_detect_objects', 'camera_detect_looking_away', 'camera_evidence', 'violation_warning_threshold',
         'max_violations', 'violation_action', 'status', 'created_by'];
 
     protected $casts = ['starts_at' => 'datetime', 'ends_at' => 'datetime', 'result_publish_at' => 'datetime',
         'negative_marking' => 'boolean', 'floor_score_at_zero' => 'boolean', 'allow_answer_review' => 'boolean',
         'registration_requires_approval' => 'boolean', 'require_fullscreen' => 'boolean',
-        'camera_monitoring' => 'boolean', 'camera_detect_objects' => 'boolean', 'camera_detect_looking_away' => 'boolean', 'camera_evidence' => 'boolean', 'camera_counts_as_violation' => 'boolean', 'camera_max_alerts' => 'integer', 'passing_marks' => 'decimal:2'];
+        'camera_monitoring' => 'boolean', 'camera_detect_objects' => 'boolean', 'camera_detect_looking_away' => 'boolean', 'camera_evidence' => 'boolean', 'passing_marks' => 'decimal:2'];
 
     public function paper(): BelongsTo
     {
@@ -90,13 +90,13 @@ class Exam extends Model
     }
 
     /**
-     * A working camera is required when camera alerts affect the attempt (counted as violations or an
-     * alert limit). Candidates then start only after the camera test sees them, and while the camera is
-     * off the examination screen is covered until it is back. Camera off itself never counts.
+     * Camera monitoring needs a working camera, because its alerts count as activity events: candidates
+     * start only after the camera test sees them, and while the camera is off the examination screen is
+     * covered until it is back. Camera off itself never counts.
      */
     public function cameraRequired(): bool
     {
-        return $this->camera_monitoring && ($this->camera_counts_as_violation || (int) $this->camera_max_alerts > 0);
+        return (bool) $this->camera_monitoring;
     }
 
     /** Derived run-state from the schedule and server time. */

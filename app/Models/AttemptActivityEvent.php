@@ -13,9 +13,8 @@ class AttemptActivityEvent extends Model
     public const VIOLATION_TYPES = ['tab_hidden', 'window_blur', 'fullscreen_exit'];
 
     /**
-     * Reported by on-device camera monitoring. By default they are shown to invigilators only. An
-     * examination may make its camera alerts count as violations (camera_counts_as_violation) and/or
-     * submit an attempt after a number of camera alerts (camera_max_alerts); see ExamDeliveryService.
+     * Reported by on-device camera monitoring. Camera alerts (CAMERA_COUNTED) are activity events like tab
+     * switches and follow the examination's activity policy; see ExamDeliveryService::recordActivity.
      */
     public const CAMERA_TYPES = ['camera_on', 'camera_unavailable', 'camera_no_face', 'camera_multiple_faces', 'camera_looking_away', 'camera_object', 'camera_restored'];
 
@@ -23,8 +22,8 @@ class AttemptActivityEvent extends Model
     public const CAMERA_ALERTS = ['camera_unavailable', 'camera_no_face', 'camera_multiple_faces', 'camera_looking_away', 'camera_object'];
 
     /**
-     * Camera alerts that the camera policy may count (violations, alert limit). Camera off is not one of
-     * them: an examination that counts alerts requires a working camera and pauses while it is off.
+     * Camera alerts counted as activity events. Camera off is not one of them: camera monitoring requires
+     * a working camera, and the examination screen is covered while it is off.
      */
     public const CAMERA_COUNTED = ['camera_no_face', 'camera_multiple_faces', 'camera_looking_away', 'camera_object'];
 

@@ -14,7 +14,7 @@ use Tests\TestCase;
 
 /**
  * Optional on-device camera monitoring. Detection runs in the browser; the server only receives
- * event names, which are shown to invigilators and never count as violations.
+ * event names, shown to invigilators. Alerts count as activity events; camera on/off/restored never do.
  */
 class CameraMonitoringTest extends TestCase
 {
@@ -43,20 +43,23 @@ class CameraMonitoringTest extends TestCase
         $this->assertSame(0, AttemptActivityEvent::where('exam_attempt_id', $attempt->id)->where('type', 'like', 'camera%')->count());
     }
 
-    public function test_camera_events_never_count_as_violations_or_end_the_attempt(): void
+    public function test_camera_status_events_never_count_and_alerts_follow_the_activity_policy(): void
     {
-        // The strictest policy: one violation submits the examination.
-        $exam = $this->makeExam(['camera_monitoring' => true, 'camera_detect_objects' => true, 'max_violations' => 1, 'violation_action' => 'auto_submit']);
+        $exam = $this->makeExam(['camera_monitoring' => true, 'camera_detect_objects' => true, 'violation_warning_threshold' => 5, 'max_violations' => 0]);
         [$student, $attempt] = $this->start($exam);
 
-        foreach (['camera_on', 'camera_no_face', 'camera_multiple_faces', 'camera_restored', 'camera_unavailable'] as $type) {
+        foreach (['camera_on', 'camera_restored', 'camera_unavailable'] as $type) {
             $this->actingAs($student)->postJson(route('attempt.event', $attempt), ['type' => $type, 'duration' => 6000])
                 ->assertOk()->assertJson(['count' => 0, 'warn' => false, 'action' => null, 'status' => 'in_progress']);
+        }
+        foreach (['camera_no_face', 'camera_multiple_faces'] as $i => $type) {
+            $this->actingAs($student)->postJson(route('attempt.event', $attempt), ['type' => $type, 'duration' => 6000])
+                ->assertOk()->assertJson(['count' => $i + 1, 'warn' => false, 'action' => null, 'status' => 'in_progress']);
         }
         $this->actingAs($student)->postJson(route('attempt.event', $attempt), ['type' => 'camera_object', 'label' => 'cell phone', 'score' => 0.8123])->assertOk();
 
         $attempt->refresh();
-        $this->assertSame(0, $attempt->violation_count);
+        $this->assertSame(3, $attempt->violation_count);
         $this->assertFalse($attempt->flagged);
         $this->assertSame('in_progress', $attempt->status);
 
@@ -81,14 +84,14 @@ class CameraMonitoringTest extends TestCase
         [$student, $attempt] = $this->start($this->makeExam(['camera_monitoring' => true]));
         $this->actingAs($student)->postJson(route('attempt.event', $attempt), ['type' => 'camera_looking_away', 'direction' => 'down'])->assertStatus(422);
 
-        $exam = $this->makeExam(['camera_monitoring' => true, 'camera_detect_looking_away' => true, 'max_violations' => 1, 'violation_action' => 'auto_submit']);
+        $exam = $this->makeExam(['camera_monitoring' => true, 'camera_detect_looking_away' => true, 'violation_warning_threshold' => 1, 'max_violations' => 0]);
         [$student, $attempt] = $this->start($exam);
         $this->actingAs($student)->postJson(route('attempt.event', $attempt), ['type' => 'camera_looking_away'])->assertStatus(422);
         $this->actingAs($student)->postJson(route('attempt.event', $attempt), ['type' => 'camera_looking_away', 'direction' => 'behind'])->assertStatus(422);
 
-        // Informational by default, like the other camera alerts.
+        // An activity event like the other camera alerts.
         $this->actingAs($student)->postJson(route('attempt.event', $attempt), ['type' => 'camera_looking_away', 'direction' => 'down'])
-            ->assertOk()->assertJson(['count' => 0, 'warn' => false, 'status' => 'in_progress']);
+            ->assertOk()->assertJson(['count' => 1, 'warn' => true, 'action' => null, 'status' => 'in_progress']);
         $event = AttemptActivityEvent::where('exam_attempt_id', $attempt->id)->where('type', 'camera_looking_away')->sole();
         $this->assertSame(['direction' => 'down'], $event->meta);
         $this->assertSame('Looking away from the screen (down)', $event->label());

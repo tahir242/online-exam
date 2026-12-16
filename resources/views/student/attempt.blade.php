@@ -292,8 +292,7 @@
                 <p class="font-display text-lg font-semibold" x-text="warning?.kind === 'camera' ? 'Camera alert' : 'Please stay on the examination screen'">Please stay on the examination screen</p>
                 <p class="text-sm text-slate-700" x-text="warning?.message"></p>
                 <p class="rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-900" x-show="warning?.tip" x-text="warning?.tip" x-cloak></p>
-                <p class="text-xs text-slate-500" x-show="warning?.max && warning?.limit !== 'camera'">Recorded: <span x-text="warning?.count"></span> of <span x-text="warning?.max"></span> allowed.</p>
-                <p class="text-sm font-medium text-amber-900" x-show="warning?.max && warning?.limit === 'camera'" x-cloak>Camera alerts: <span x-text="warning?.count"></span> of <span x-text="warning?.max"></span>. At <span x-text="warning?.max"></span> your examination is submitted automatically.</p>
+                <p class="text-xs text-slate-500" x-show="warning?.max">Recorded: <span x-text="warning?.count"></span> of <span x-text="warning?.max"></span> allowed.</p>
                 <button type="button" class="btn-primary" @click="warning = null; event('warning_shown')">I understand – continue</button>
             </div>
         </div>

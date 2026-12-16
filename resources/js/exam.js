@@ -112,7 +112,7 @@ document.addEventListener('alpine:init', () => {
                 this.finish();
                 return;
             }
-            if (r.warn) this.warning = { message: r.message, count: r.count, max: r.max || config.maxViolations, kind: r.kind, limit: r.limit, tip: r.tip };
+            if (r.warn) this.warning = { message: r.message, count: r.count, max: r.max || config.maxViolations, kind: r.kind, tip: r.tip };
         },
         async uploadSnapshot(eventId, photo) {
             try {

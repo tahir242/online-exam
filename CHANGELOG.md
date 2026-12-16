@@ -7,11 +7,13 @@ While the version is `0.x`, minor releases may contain breaking changes; they ar
 ## [Unreleased]
 
 ### Added
-- Optional "looking away" camera alert per examination: raised when the candidate's head stays turned to the side, down or up for about 8 seconds compared with their own usual position (head angle from MediaPipe Face Landmarker, computed in the browser). Looking at the keyboard while typing is ignored. Works with evidence photos and the camera policy like the other alerts.
+- Optional "looking away" camera alert per examination: raised when the candidate's head stays turned to the side, down or up for about 8 seconds compared with their own usual position (head angle from MediaPipe Face Landmarker, computed in the browser). Looking at the keyboard while typing is ignored. Works with evidence photos like the other alerts.
 - Invigilators can reopen an attempt that was submitted (for example by mistake) or submitted automatically, before any examiner marking or result review. Saved answers are kept, automatic marks are cleared, extra minutes can be given, and an incident is recorded.
 
 ### Changed
-- When camera alerts affect an examination (counted as violations or an alert limit), the camera is required: candidates can start only after the camera test sees them, and if the camera goes off the examination screen is covered until it is back. Camera off is no longer counted and never submits an attempt.
+- Camera alerts are now ordinary activity events: they count toward the examination's *Warn after*, *Action after* and *Action* settings. The separate settings "Count camera alerts as violations" and "Submit after N camera alerts" are removed (migration drops `camera_counts_as_violation` and `camera_max_alerts`).
+- Camera monitoring now requires a working camera: candidates can start only after the camera test sees them, and if the camera goes off the examination screen is covered until it is back. Camera off is not counted and never submits an attempt.
+- The exam form puts browser activity and camera settings in one *Monitoring* section.
 - The exam start page shows only a camera test for camera-monitored examinations; the explanation of camera alerts, photos and their effect is in the examination's help panel.
 - Releases are marked as pre-releases only when the tag has a suffix (for example `v1.2.0-rc.1`); `v0.x` versions are full releases.
 

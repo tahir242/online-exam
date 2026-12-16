@@ -86,7 +86,7 @@
                     <h3 id="watch-heading" class="text-sm font-semibold text-ink">What is watched</h3>
                     <x-checkbox name="require_fullscreen" label="Require full screen" :checked="$exam->require_fullscreen" />
                     <x-checkbox name="camera_monitoring" label="Use the candidate's camera" :checked="$exam->camera_monitoring" x-model="camera"
-                                help="Detection runs in the candidate's browser; video is never sent or stored. Invigilators see when no face or more than one face is in view for a few seconds, and when the camera is off." />
+                                help="Detection runs in the candidate's browser; video is never sent or stored. Alerts when no face or more than one face is in view for a few seconds. Candidates need a working camera to start." />
                     <div x-show="camera" x-cloak class="grid gap-4 border-l-2 border-slate-200 pl-4">
                         <x-checkbox name="camera_detect_objects" label="Also report a phone, book or laptop seen by the camera"
                                     :checked="$exam->camera_detect_objects" help="Approximate; uses more processing power on the candidate's computer." />
@@ -103,16 +103,9 @@
                     <x-input name="max_violations" type="number" min="0" label="Action after (events, 0 = never)" :value="$exam->max_violations" :required="true" />
                     <x-select name="violation_action" label="Action" :options="App\Models\Exam::VIOLATION_ACTIONS" :value="$exam->violation_action" :required="true" class="md:col-span-2"
                               help="No candidate is disqualified automatically; auto-submission ends the attempt and is shown to invigilators." />
-                    <div x-show="camera" x-cloak class="grid gap-5 md:col-span-4 md:grid-cols-4">
-                        <x-checkbox name="camera_counts_as_violation" label="Count camera alerts as events" :checked="$exam->camera_counts_as_violation" class="md:col-span-2"
-                                    help="No face, more than one face, looking away and objects add to the events above." />
-                        <x-input name="camera_max_alerts" type="number" min="0" max="100" label="Submit after camera alerts (0 = never)" :value="$exam->camera_max_alerts ?? 0" class="md:col-span-2"
-                                 help="Separate from the events above. Detection can be wrong, so allow for mistakes." />
-                        <p class="rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-900 md:col-span-4">With either camera rule, the camera is required: candidates start only after the camera test sees them, and if the camera goes off the examination screen is covered until it is back. Camera off itself is never counted. Candidates are warned at each alert and told in the examination's help panel.</p>
-                    </div>
+                    <p x-show="camera" x-cloak class="rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-900 md:col-span-4">Camera alerts (no face, more than one face, looking away and objects, as enabled above) count as events here, like tab switches. With the camera on, a working camera is required: candidates start only after the camera test sees them, and if it goes off the examination screen is covered until it is back. Camera off itself is never counted.</p>
                 </section>
             </div>
-        </div>
         </div>
 
         <div class="card">
