@@ -66,7 +66,7 @@ class MonitoringController extends Controller
         return view('monitoring.attempt', [
             'attempt' => $attempt,
             'events' => AttemptActivityEvent::where('exam_attempt_id', $attempt->id)->orderByDesc('id')->get(),
-            'snapshots' => CameraSnapshot::with(['event', 'reviewer:id,name'])->where('exam_attempt_id', $attempt->id)->orderBy('id')->get(),
+            'snapshots' => CameraSnapshot::with(['event', 'reviewer:id,name'])->where('exam_attempt_id', $attempt->id)->orderByDesc('id')->get(),
             'incidents' => ExamIncident::with('reporter:id,name')->where('exam_attempt_id', $attempt->id)->latest()->get(),
             'answered' => $attempt->attemptQuestions()->where(fn ($q) => $q->whereNotNull('selected_option_ids')->orWhereNotNull('answer_text'))->count(),
             'review' => $attempt->attemptQuestions()->where('is_marked_for_review', true)->count(),
