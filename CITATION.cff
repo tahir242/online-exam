@@ -6,8 +6,8 @@ authors:
   - name: "Online Examination System contributors"
 repository-code: "https://github.com/tahir242/online-exam"
 license: GPL-2.0-or-later
-version: 0.1.0
-date-released: 2026-12-14
+version: 0.2.0
+date-released: 2026-12-16
 keywords:
   - examination
   - assessment

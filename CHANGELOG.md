@@ -6,11 +6,21 @@ While the version is `0.x`, minor releases may contain breaking changes; they ar
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-16
+
 ### Added
 - On-device identity-photo check: warns when an uploaded photo has no face, several faces, or a small or off-centre face, and offers a face-centred crop. Advisory; staff can upload the original.
 - Optional camera monitoring per examination: no face, several faces, camera off and (optionally) phone, book or laptop seen are shown to invigilators. Detection runs in the browser with MediaPipe.
 - Optional camera evidence photos: one still photo per camera alert, stored privately with its SHA-256, reviewed by invigilators (confirm into an incident or dismiss and delete; never shown to candidates), and deleted after `EXAM_CAMERA_EVIDENCE_DAYS` (default 30) by the scheduled `exams:prune-camera-evidence`.
+- Live monitoring shows how many camera photos wait for review, per candidate and in total; a candidate's page lists them compactly and opens each in a viewer (keyboard ← → and Esc) to confirm or dismiss.
 - Optional camera policy per examination: count camera alerts as violations, and/or submit the attempt after a number of camera alerts (submission reason `camera_alerts`). Off by default; candidates are told on the instructions page and warned at each alert.
+
+### Changed
+- **Upgrading:** run `php artisan migrate` (two new migrations); on nginx, serve `.wasm` files as `application/wasm` (see `docs/deployment.md`). Make sure the scheduler runs, for `exams:prune-camera-evidence`.
+- The candidate's submitted page no longer shows why an attempt was submitted (other than time running out) or any violation details.
+- Staff pages show readable submission reasons (for example "camera alert limit reached"); the attempt statistic "Browser events" is now "Violations".
+- Releases request Software Heritage archiving.
+- Dependencies updated: PHPUnit 13.5, Livewire 4.4.12, symfony/html-sanitizer 8.2.1, spatie/laravel-permission 8.6.1, firebase/php-jwt 7.3.0, Vite 8.4.2, and GitHub Actions (checkout v7, cache v6, setup-node v7).
 
 ### Fixed
 - Identity-photo check: the form was not submitted after the check (`this.$el.submit is not a function`).
@@ -38,5 +48,6 @@ First public release.
 - `app:install` and `app:create-admin` commands.
 - Community health files, issue/PR templates, CI and release workflows.
 
-[Unreleased]: https://github.com/tahir242/online-exam/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/tahir242/online-exam/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/tahir242/online-exam/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/tahir242/online-exam/releases/tag/v0.1.0
