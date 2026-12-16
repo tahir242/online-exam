@@ -183,6 +183,28 @@ class CameraEvidenceTest extends TestCase
         $this->actingAs($assigned)->get(route('monitoring.attempt', $attempt))->assertOk()->assertSee('Camera evidence')->assertSee('Phone seen by camera');
     }
 
+    public function test_thumbnails_are_small_staff_only_and_logged_once_an_hour(): void
+    {
+        $exam = $this->evidenceExam();
+        [$student, $attempt] = $this->start($exam);
+        $snapshot = $this->alertWithPhoto($student, $attempt);
+        $assigned = $this->makeUser(User::ROLE_INVIGILATOR);
+        $exam->staff()->attach($assigned->id, ['role' => 'invigilator']);
+
+        $thumb = $this->actingAs($assigned)->get(route('monitoring.snapshot.thumbnail', $snapshot))->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        $this->assertSame(320, getimagesizefromstring($thumb->getContent())[0]);
+        $this->actingAs($assigned)->get(route('monitoring.snapshot.thumbnail', $snapshot))->assertOk();
+        $this->assertSame(1, AuditLog::where('event', 'camera.snapshot_previewed')->where('user_id', $assigned->id)->count());
+        $this->assertSame(0, AuditLog::where('event', 'camera.snapshot_viewed')->count());
+
+        $this->actingAs($this->makeUser(User::ROLE_INVIGILATOR))->get(route('monitoring.snapshot.thumbnail', $snapshot))->assertForbidden();
+        $this->actingAs($student)->get(route('monitoring.snapshot.thumbnail', $snapshot))->assertForbidden();
+
+        // The candidate page shows the record in tabs, with thumbnails.
+        $this->actingAs($assigned)->get(route('monitoring.attempt', $attempt))->assertOk()
+            ->assertSee('role="tablist"', false)->assertSee('Camera evidence')->assertSee('Incidents')->assertSee('Timeline')->assertSee('thumbnail');
+    }
+
     public function test_dismissing_deletes_the_photo_and_confirming_records_an_incident(): void
     {
         $exam = $this->evidenceExam();
@@ -193,7 +215,7 @@ class CameraEvidenceTest extends TestCase
 
         // The live monitor points to the candidate with photos to review; the candidate page lists them without loading images.
         $this->actingAs($admin)->get(route('monitoring.exam', $exam))->assertOk()->assertSee('2 to review')->assertSee('camera photos to review');
-        $this->actingAs($admin)->get(route('monitoring.attempt', $attempt))->assertOk()->assertSee('2 to review')
+        $this->actingAs($admin)->get(route('monitoring.attempt', $attempt))->assertOk()->assertSee('2<span class="sr-only"> to review</span>', false)
             ->assertDontSee('<img src="'.route('monitoring.snapshot', $wrong), false);
 
         // From the viewer, a decision returns to the review list and opens the next photo.

@@ -118,13 +118,83 @@ document.addEventListener('alpine:init', () => {
      * Review list of camera evidence photos on a candidate's monitoring page. Photos load only when opened
      * in the viewer; after a decision the page returns with ?review=1 and opens the next one to review.
      */
-    Alpine.data('evidenceReview', (items, resume) => ({
+    /**
+     * Client-side paging of a list that is already on the page: rows call shows(i) with their position.
+     */
+    Alpine.data('pager', (total, size = 20) => ({
+        page: 1,
+        total,
+        size,
+        get pages() {
+            return Math.max(1, Math.ceil(this.total / this.size));
+        },
+        shows(i) {
+            return i >= (this.page - 1) * this.size && i < this.page * this.size;
+        },
+        go(page) {
+            this.page = Math.min(this.pages, Math.max(1, page));
+        },
+    }));
+
+    /**
+     * Tabs whose choice is kept in the address (#hash), so a reload or a redirect after a decision comes
+     * back to the same tab.
+     */
+    Alpine.data('tabs', (names, fallback, aliases = {}) => ({
+        tab: fallback,
+        init() {
+            const pick = () => {
+                const hash = location.hash.slice(1);
+                const name = aliases[hash] ?? hash;
+                if (names.includes(name)) this.tab = name;
+            };
+            pick();
+            window.addEventListener('hashchange', pick);
+        },
+        show(name) {
+            this.tab = name;
+            history.replaceState(null, '', '#' + name);
+        },
+        key(e, name) {
+            const i = names.indexOf(name);
+            const next = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: names.length - 1 }[e.key];
+            if (next === undefined) return;
+            e.preventDefault();
+            const target = names[(next + names.length) % names.length];
+            this.show(target);
+            this.$nextTick(() => document.getElementById('tab-' + target)?.focus());
+        },
+    }));
+
+    Alpine.data('evidenceReview', (items, resume, size = 12) => ({
         items,
         index: 0,
         current: null,
         confirming: false,
+        filter: items.some((item) => item.review === 'pending') ? 'pending' : 'all',
+        page: 1,
+        size,
         init() {
             if (resume) this.$nextTick(() => this.openNext());
+        },
+        get shown() {
+            return this.items.map((item, i) => ({ ...item, i })).filter((item) => this.filter === 'all' || item.review === this.filter);
+        },
+        get pages() {
+            return Math.max(1, Math.ceil(this.shown.length / this.size));
+        },
+        get visible() {
+            return this.shown.slice((this.page - 1) * this.size, this.page * this.size);
+        },
+        count(review) {
+            return review === 'all' ? this.items.length : this.items.filter((item) => item.review === review).length;
+        },
+        setFilter(review) {
+            this.filter = review;
+            this.page = 1;
+        },
+        go(page) {
+            this.page = Math.min(this.pages, Math.max(1, page));
         },
         statusText(item) {
             return { pending: 'To review', confirmed: 'Confirmed', dismissed: 'Dismissed' }[item.review] ?? item.review;
@@ -136,11 +206,28 @@ document.addEventListener('alpine:init', () => {
         },
         openNext() {
             const i = this.items.findIndex((item) => item.review === 'pending' && item.url);
-            if (i >= 0) this.open(i);
+            if (i < 0) return;
+            if (this.filter !== 'all' && this.filter !== 'pending') this.setFilter('pending');
+            this.open(i);
+        },
+        // The viewer moves through the photos of the current filter, like the grid.
+        get order() {
+            const list = this.shown.map((item) => item.i);
+            return list.includes(this.index) ? list : this.items.map((item, i) => i);
+        },
+        get position() {
+            return this.order.indexOf(this.index) + 1 + ' of ' + this.order.length;
+        },
+        hasStep(delta) {
+            const at = this.order.indexOf(this.index) + delta;
+            return at >= 0 && at < this.order.length;
         },
         step(delta) {
-            const i = this.index + delta;
-            if (i >= 0 && i < this.items.length) this.open(i);
+            if (!this.hasStep(delta)) return;
+            this.open(this.order[this.order.indexOf(this.index) + delta]);
+            // Keep the grid on the page of the photo being viewed.
+            const at = this.shown.findIndex((item) => item.i === this.index);
+            if (at >= 0) this.page = Math.floor(at / this.size) + 1;
         },
         close() {
             this.current = null;

@@ -224,6 +224,7 @@ Route::middleware(['auth', 'active', 'password.change', 'app.maintenance'])->gro
     Route::get('/monitoring/exams/{exam}', [MonitoringController::class, 'exam'])->name('monitoring.exam');
     Route::get('/monitoring/attempts/{attempt}', [MonitoringController::class, 'attempt'])->name('monitoring.attempt');
     Route::get('/monitoring/snapshots/{snapshot}', [MonitoringController::class, 'snapshot'])->name('monitoring.snapshot');
+    Route::get('/monitoring/snapshots/{snapshot}/thumbnail', [MonitoringController::class, 'thumbnail'])->name('monitoring.snapshot.thumbnail');
     Route::post('/monitoring/snapshots/{snapshot}/review', [MonitoringController::class, 'reviewSnapshot'])->name('monitoring.snapshot.review');
     Route::post('/monitoring/exams/{exam}/incidents', [MonitoringController::class, 'incident'])->name('monitoring.incident');
     Route::post('/monitoring/attempts/{attempt}/terminate', [MonitoringController::class, 'terminate'])->name('monitoring.terminate');

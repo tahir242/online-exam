@@ -14,6 +14,7 @@ While the version is `0.x`, minor releases may contain breaking changes; they ar
 - Camera alerts are now ordinary activity events: they count toward the examination's *Warn after*, *Action after* and *Action* settings. The separate settings "Count camera alerts as violations" and "Submit after N camera alerts" are removed (migration drops `camera_counts_as_violation` and `camera_max_alerts`).
 - Camera monitoring now requires a working camera: candidates can start only after the camera test sees them, and if the camera goes off the examination screen is covered until it is back. Camera off is not counted and never submits an attempt.
 - The exam form puts browser activity and camera settings in one *Monitoring* section.
+- The candidate's monitoring page shows the timeline, incidents and camera evidence in tabs, with paging. Evidence photos appear as thumbnails (filtered by review state); the viewer keeps a fixed size and never shows the previous photo while the next one loads. Seeing thumbnails is audit-logged once an hour per person and photo; opening a full photo is logged every time.
 - The exam start page shows only a camera test for camera-monitored examinations; the explanation of camera alerts, photos and their effect is in the examination's help panel.
 - Releases are marked as pre-releases only when the tag has a suffix (for example `v1.2.0-rc.1`); `v0.x` versions are full releases.
 
