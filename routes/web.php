@@ -86,6 +86,7 @@ Route::middleware(['auth', 'active', 'password.change', 'app.maintenance'])->gro
             Route::get('/state', [Student\AttemptController::class, 'state'])->name('state');
             Route::post('/answers', [Student\AttemptController::class, 'save'])->name('save');
             Route::post('/events', [Student\AttemptController::class, 'event'])->name('event');
+            Route::post('/snapshots', [Student\AttemptController::class, 'snapshot'])->name('snapshot');
             Route::post('/heartbeat', [Student\AttemptController::class, 'heartbeat'])->name('heartbeat');
             Route::post('/submit', [Student\AttemptController::class, 'submit'])->name('submit');
         });
@@ -222,6 +223,8 @@ Route::middleware(['auth', 'active', 'password.change', 'app.maintenance'])->gro
     Route::get('/monitoring', [MonitoringController::class, 'index'])->name('monitoring.index');
     Route::get('/monitoring/exams/{exam}', [MonitoringController::class, 'exam'])->name('monitoring.exam');
     Route::get('/monitoring/attempts/{attempt}', [MonitoringController::class, 'attempt'])->name('monitoring.attempt');
+    Route::get('/monitoring/snapshots/{snapshot}', [MonitoringController::class, 'snapshot'])->name('monitoring.snapshot');
+    Route::post('/monitoring/snapshots/{snapshot}/review', [MonitoringController::class, 'reviewSnapshot'])->name('monitoring.snapshot.review');
     Route::post('/monitoring/exams/{exam}/incidents', [MonitoringController::class, 'incident'])->name('monitoring.incident');
     Route::post('/monitoring/attempts/{attempt}/terminate', [MonitoringController::class, 'terminate'])->name('monitoring.terminate');
     Route::post('/monitoring/attempts/{attempt}/extend', [MonitoringController::class, 'extend'])->name('monitoring.extend');

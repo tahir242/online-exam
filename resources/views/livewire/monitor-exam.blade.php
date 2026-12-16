@@ -10,6 +10,15 @@
         @endforeach
     </div>
 
+    @if ($c['photos'] ?? 0)
+        {{-- Evidence photos waiting for a decision: one short line, the photos themselves are on each candidate's page. --}}
+        <div class="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900" role="status">
+            <x-icon name="camera" class="size-5 shrink-0" />
+            <span><strong>{{ $c['photos'] }}</strong> camera {{ \Illuminate\Support\Str::plural('photo', $c['photos']) }} to review. Open a candidate marked <em>to review</em>.</span>
+            <button type="button" wire:click="$set('filter', 'attention')" class="btn-ghost btn-sm ml-auto">Show those candidates</button>
+        </div>
+    @endif
+
     <div class="grid gap-6 xl:grid-cols-4">
         <div class="card overflow-hidden xl:col-span-3">
             <div class="flex flex-wrap items-center gap-2 border-b border-line p-3">
@@ -36,10 +45,17 @@
                                 @case('idle')<span class="badge-amber">No signal{{ $r['last_seen'] !== null ? ' '.intdiv($r['last_seen'], 60).' min' : '' }}</span>@break
                                 @case('not_started')<span class="badge-gray">Not started</span>@break
                                 @case('terminated')<span class="badge-red">Ended by invigilator</span>@break
-                                @case('auto_submitted')<span class="badge-blue">Auto-submitted{{ $r['reason'] === 'violations' ? ' (violations)' : '' }}</span>@break
+                                @case('auto_submitted')<span class="badge-blue">Auto-submitted{{ in_array($r['reason'], ['violations', 'camera_alerts'], true) ? ' ('.\App\Models\ExamAttempt::SUBMIT_REASONS[$r['reason']].')' : '' }}</span>@break
                                 @default<span class="badge-blue">Submitted</span>
                             @endswitch
                             @if ($r['flagged'])<span class="badge-red">Flagged</span>@endif
+                            @switch($r['camera'] ?? null)
+                                @case('ok')<span class="badge-slate" title="Camera on, one face in view">Camera ✓</span>@break
+                                @case('no_face')<span class="badge-blue">Camera: no face</span>@break
+                                @case('multiple_faces')<span class="badge-blue">Camera: several faces</span>@break
+                                @case('off')<span class="badge-blue">Camera off</span>@break
+                            @endswitch
+                            @if ($r['photos'])<a href="{{ route('monitoring.attempt', $r['attempt_id']) }}#camera-evidence" class="badge-amber inline-flex items-center gap-1 hover:underline" title="Camera photos waiting for review"><x-icon name="camera" class="size-3.5" />{{ $r['photos'] }} to review</a>@endif
                         </td>
                         <td class="text-right">@if ($r['questions']){{ $r['answered'] }}/{{ $r['questions'] }}<div class="mt-1 ml-auto h-1.5 w-20 rounded bg-slate-100"><div class="h-1.5 rounded bg-brand" style="width: {{ round($r['answered'] / max(1, $r['questions']) * 100) }}%"></div></div>@else — @endif</td>
                         <td class="num text-right">{{ $fmt($r['remaining']) }}</td>
@@ -57,7 +73,7 @@
             <div class="card-header"><h2 class="font-display font-semibold">Recent events</h2></div>
             <ul class="max-h-[36rem] divide-y divide-line overflow-y-auto text-sm">
                 @forelse ($events as $e)
-                    <li class="px-4 py-2.5"><span @class(['font-medium', 'text-amber-800' => in_array($e->type, \App\Models\AttemptActivityEvent::VIOLATION_TYPES)])>{{ \App\Models\AttemptActivityEvent::LABELS[$e->type] ?? $e->type }}</span>
+                    <li class="px-4 py-2.5"><span @class(['font-medium', 'text-amber-800' => in_array($e->type, \App\Models\AttemptActivityEvent::VIOLATION_TYPES), 'text-sky-800' => in_array($e->type, \App\Models\AttemptActivityEvent::CAMERA_TYPES)])>{{ $e->label() }}</span>
                         <span class="block text-xs text-slate-500">{{ $e->user?->name }} · {{ \App\Support\Format::time($e->created_at) }}</span></li>
                 @empty
                     <li class="px-4 py-3 text-slate-500">No events yet.</li>

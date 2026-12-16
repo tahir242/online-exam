@@ -3,16 +3,24 @@
 namespace App\Http\Controllers\Student;
 
 use App\Http\Controllers\Controller;
+use App\Models\AttemptActivityEvent;
 use App\Models\AttemptQuestion;
+use App\Models\CameraSnapshot;
 use App\Models\ExamAttempt;
+use App\Services\AuditLogger;
 use App\Services\Exam\ExamDeliveryService;
 use App\Services\Exam\ExamRuleException;
 use App\Services\SettingsService;
+use App\Support\ImageProcessor;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -87,15 +95,87 @@ class AttemptController extends Controller
     public function event(Request $request, ExamAttempt $attempt): JsonResponse
     {
         Gate::authorize('take', $attempt);
+        $browserTypes = ['tab_hidden', 'window_blur', 'fullscreen_exit', 'reconnected', 'warning_shown', 'fullscreen_enter', 'offline'];
+        // Camera events are accepted only for examinations that use camera monitoring.
+        $cameraTypes = $attempt->exam->camera_monitoring ? AttemptActivityEvent::CAMERA_TYPES : [];
         $data = $request->validate([
-            'type' => ['required', 'string', 'in:tab_hidden,window_blur,fullscreen_exit,reconnected,warning_shown,fullscreen_enter,offline'],
+            'type' => ['required', 'string', Rule::in([...$browserTypes, ...$cameraTypes])],
             'client_time' => ['nullable', 'date'],
-            'duration' => ['nullable', 'integer', 'min:0'],
+            'duration' => ['nullable', 'integer', 'min:0', 'max:86400000'],
+            'label' => ['nullable', 'required_if:type,camera_object', Rule::in(array_keys(AttemptActivityEvent::CAMERA_OBJECTS))],
+            'score' => ['nullable', 'numeric', 'between:0,1'],
+            'reason' => ['nullable', 'in:denied,no_camera,not_supported,ended'],
         ]);
+        if ($data['type'] === 'camera_object' && ! $attempt->exam->camera_detect_objects) {
+            return response()->json(['message' => 'Object detection is not enabled for this examination.'], 422);
+        }
+        // The camera monitor sends at most a few events a minute; a tighter cap keeps a faulty or
+        // tampered client from filling the attempt's timeline (answers keep the shared exam limit).
+        if (in_array($data['type'], AttemptActivityEvent::CAMERA_TYPES, true)) {
+            $key = 'camera-events|'.$attempt->id;
+            if (RateLimiter::tooManyAttempts($key, 30)) {
+                return response()->json(['message' => 'Too many camera events.'], 429);
+            }
+            RateLimiter::hit($key, 60);
+        }
 
-        $result = $this->delivery->recordActivity($attempt, $data['type'], array_filter(['duration_ms' => $data['duration'] ?? null]), $data['client_time'] ?? null);
+        $meta = array_filter([
+            'duration_ms' => $data['duration'] ?? null,
+            'label' => $data['type'] === 'camera_object' ? $data['label'] : null,
+            'score' => $data['type'] === 'camera_object' && isset($data['score']) ? round((float) $data['score'], 2) : null,
+            'reason' => $data['type'] === 'camera_unavailable' ? ($data['reason'] ?? null) : null,
+        ], fn ($v) => $v !== null);
+        $result = $this->delivery->recordActivity($attempt, $data['type'], $meta, $data['client_time'] ?? null);
+        // Ask the browser for an evidence photo of this alert when the examination keeps them.
+        $result['evidence'] = $attempt->exam->camera_evidence
+            && in_array($data['type'], AttemptActivityEvent::CAMERA_EVIDENCE, true)
+            && CameraSnapshot::storedFor($attempt) < (int) config('examination.exam.camera_evidence_max', 20);
 
         return response()->json($result + ['status' => $attempt->fresh()->status]);
+    }
+
+    /**
+     * Evidence photo for a camera alert just reported by this attempt (camera_evidence examinations).
+     * Accepted shortly after the alert even if that alert ended the attempt. The image is re-encoded
+     * (which also removes metadata) and stored privately with its SHA-256.
+     */
+    public function snapshot(Request $request, ExamAttempt $attempt, AuditLogger $audit): JsonResponse
+    {
+        Gate::authorize('take', $attempt);
+        abort_unless($attempt->exam->camera_monitoring && $attempt->exam->camera_evidence, 404);
+        $data = $request->validate([
+            'event_id' => ['required', 'integer'],
+            'image' => ['required', 'file', 'mimetypes:image/jpeg', 'max:512', 'dimensions:max_width=1280,max_height=1280'],
+        ]);
+        $event = AttemptActivityEvent::where('exam_attempt_id', $attempt->id)->whereKey($data['event_id'])
+            ->whereIn('type', AttemptActivityEvent::CAMERA_EVIDENCE)->where('created_at', '>=', now()->subMinutes(2))->first();
+        if (! $event) {
+            return response()->json(['message' => 'No recent camera alert to attach this photo to.'], 422);
+        }
+        if (CameraSnapshot::storedFor($attempt) >= (int) config('examination.exam.camera_evidence_max', 20)) {
+            return response()->json(['message' => 'The evidence photo limit for this attempt was reached.'], 429);
+        }
+
+        try {
+            $jpeg = ImageProcessor::toJpeg($data['image']->getRealPath(), 960, 80);
+        } catch (\RuntimeException) {
+            return response()->json(['message' => 'The photo could not be read.'], 422);
+        }
+        $path = sprintf('camera-evidence/%d/%d/%s.jpg', $attempt->exam_id, $attempt->id, Str::ulid());
+        Storage::disk(CameraSnapshot::DISK)->put($path, $jpeg);
+        try {
+            $snapshot = CameraSnapshot::create([
+                'exam_id' => $attempt->exam_id, 'exam_attempt_id' => $attempt->id, 'attempt_activity_event_id' => $event->id,
+                'path' => $path, 'sha256' => hash('sha256', $jpeg), 'size' => strlen($jpeg),
+            ]);
+        } catch (UniqueConstraintViolationException) {
+            Storage::disk(CameraSnapshot::DISK)->delete($path);
+
+            return response()->json(['message' => 'This alert already has a photo.'], 409);
+        }
+        $audit->log('camera.snapshot_saved', $snapshot, [], ['event' => $event->type, 'sha256' => $snapshot->sha256]);
+
+        return response()->json(['ok' => true], 201);
     }
 
     public function heartbeat(ExamAttempt $attempt): JsonResponse

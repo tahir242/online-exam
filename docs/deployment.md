@@ -53,6 +53,8 @@ server {
 }
 ```
 
+nginx's standard `mime.types` maps `.wasm` to `application/wasm` (since 1.21). On older versions add `types { application/wasm wasm; }`: without it, the on-device vision runtime loads more slowly and browsers log a warning. With Apache, `public/.htaccess` sets the type (it needs `AllowOverride All` and `mod_mime`).
+
 ### Windows (Apache with FastCGI)
 
 When Apache already loads an older PHP through `mod_php`, run this site through `mod_fcgid` with PHP 8.4+ only inside its own virtual host:

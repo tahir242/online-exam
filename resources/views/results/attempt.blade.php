@@ -38,7 +38,7 @@
         <x-stat label="Correct" :value="$attempt->correct_count ?? 0" tone="green" icon="check" />
         <x-stat label="Incorrect" :value="$attempt->incorrect_count ?? 0" tone="red" icon="x" />
         <x-stat label="Not answered" :value="$attempt->unanswered_count ?? 0" tone="gray" icon="inbox" />
-        <x-stat label="Browser events" :value="$attempt->violation_count" tone="amber" icon="warning" :hint="$attempt->submit_reason ? 'submission: '.str_replace('_', ' ', $attempt->submit_reason) : null" />
+        <x-stat label="Violations" :value="$attempt->violation_count" tone="amber" icon="warning" :hint="$attempt->submit_reason ? 'submission: '.(\App\Models\ExamAttempt::SUBMIT_REASONS[$attempt->submit_reason] ?? str_replace('_', ' ', $attempt->submit_reason)) : null" />
     </div>
     @include('results.answers', ['showKey' => true])
 </x-layouts.app>

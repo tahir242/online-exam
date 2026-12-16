@@ -33,6 +33,7 @@ jobs:
           git archive --format=tar --prefix="$NAME/" HEAD | tar -x
           cp -r vendor "$NAME/"
           cp -r public/build "$NAME/public/"
+          mkdir -p "$NAME/public/vendor/mediapipe" && cp -r public/vendor/mediapipe/wasm "$NAME/public/vendor/mediapipe/"
           zip -qr "$NAME.zip" "$NAME"
           sha256sum "$NAME.zip" > "$NAME.zip.sha256"
 

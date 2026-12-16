@@ -38,15 +38,26 @@
 
     <div class="grid gap-6 lg:grid-cols-3">
         <div class="space-y-6">
-            <div class="card card-body flex items-center gap-5">
+            <div class="card card-body flex flex-wrap items-center gap-5">
                 <x-avatar :user="$user" size="xl" />
-                <div class="min-w-0 space-y-2">
+                <div class="min-w-48 flex-1 space-y-2">
                     <p class="text-sm text-slate-500">{{ $user->isStudent() ? 'Identity photo, shown to invigilators and on result cards.' : 'Profile photo.' }}</p>
                     @can('update', $user)
-                        <form method="POST" action="{{ route('admin.users.photo.update', $user) }}" enctype="multipart/form-data" x-data>
+                        <form method="POST" action="{{ route('admin.users.photo.update', $user) }}" enctype="multipart/form-data" x-data="photoCheck(@js(asset('vendor/mediapipe')))" class="space-y-3">
                             @csrf
-                            <label class="btn-secondary btn-sm cursor-pointer"><x-icon name="upload" class="size-4" /> {{ $user->avatar_path ? 'Replace photo' : 'Upload photo' }}
-                                <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" class="sr-only" @change="$el.form.submit()"></label>
+                            <label class="btn-secondary btn-sm cursor-pointer" :class="busy && 'pointer-events-none opacity-60'"><x-icon name="upload" class="size-4" />
+                                <span x-text="busy ? 'Checking photo…' : @js($user->avatar_path ? 'Replace photo' : 'Upload photo')">{{ $user->avatar_path ? 'Replace photo' : 'Upload photo' }}</span>
+                                <input type="file" name="photo" x-ref="file" accept="image/jpeg,image/png,image/webp" class="sr-only" @change="check()"></label>
+                            {{-- Shown when the on-device face check finds a problem. The photo never leaves the browser for this check. --}}
+                            <div x-show="result" x-cloak class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900" role="alert">
+                                <p class="font-medium" x-text="result?.message"></p>
+                                <img x-show="preview" :src="preview" alt="Suggested crop" class="mt-3 size-32 rounded-lg object-cover ring-1 ring-amber-200">
+                                <div class="mt-3 flex flex-wrap gap-2">
+                                    <button type="button" x-show="preview" class="btn-primary btn-sm" @click="useCrop()">Use cropped photo</button>
+                                    <button type="button" class="btn-secondary btn-sm" @click="uploadAnyway()">Upload original anyway</button>
+                                    <button type="button" class="btn-ghost btn-sm" @click="cancel()">Choose another</button>
+                                </div>
+                            </div>
                         </form>
                         @if ($user->avatar_path)
                             <form method="POST" action="{{ route('admin.users.photo.destroy', $user) }}" x-data x-confirm="Remove this photo?">@csrf @method('DELETE')<button class="btn-ghost btn-sm text-red-700">Remove</button></form>

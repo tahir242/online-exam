@@ -6,6 +6,20 @@ While the version is `0.x`, minor releases may contain breaking changes; they ar
 
 ## [Unreleased]
 
+### Added
+- On-device identity-photo check: warns when an uploaded photo has no face, several faces, or a small or off-centre face, and offers a face-centred crop. Advisory; staff can upload the original.
+- Optional camera monitoring per examination: no face, several faces, camera off and (optionally) phone, book or laptop seen are shown to invigilators. Detection runs in the browser with MediaPipe.
+- Optional camera evidence photos: one still photo per camera alert, stored privately with its SHA-256, reviewed by invigilators (confirm into an incident or dismiss and delete; never shown to candidates), and deleted after `EXAM_CAMERA_EVIDENCE_DAYS` (default 30) by the scheduled `exams:prune-camera-evidence`.
+- Optional camera policy per examination: count camera alerts as violations, and/or submit the attempt after a number of camera alerts (submission reason `camera_alerts`). Off by default; candidates are told on the instructions page and warned at each alert.
+
+### Fixed
+- Identity-photo check: the form was not submitted after the check (`this.$el.submit is not a function`).
+- Apache served `.wasm` files without the `application/wasm` type, so browsers fell back to slower WebAssembly loading; `public/.htaccess` now sets it.
+
+### Security
+- MediaPipe runs in a Web Worker that blocks requests to other origins, so its built-in usage metrics are never sent.
+- Every view of a camera evidence photo is written to the audit log; photos are served with `Cache-Control: private, no-store`.
+
 ## [0.1.0] - 2026-12-14
 
 First public release.

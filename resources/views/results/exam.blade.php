@@ -74,7 +74,7 @@
                 <tr>
                     <td><input type="checkbox" name="ids[]" value="{{ $a->id }}" data-aid class="checkbox" x-model="ids" aria-label="Select {{ $a->user->name }}"></td>
                     <td><a href="{{ route('results.attempt', $a) }}" class="font-medium hover:text-brand">{{ $a->user->name }}</a><br><span class="text-xs text-slate-500">{{ $a->user->username }}</span>@if ($a->flagged)<span class="badge-red ml-1">flagged</span>@endif</td>
-                    <td class="text-xs">@dt($a->submitted_at)<br>{{ str_replace('_', ' ', $a->submit_reason) }}</td>
+                    <td class="text-xs">@dt($a->submitted_at)<br>{{ \App\Models\ExamAttempt::SUBMIT_REASONS[$a->submit_reason] ?? str_replace('_', ' ', $a->submit_reason) }}</td>
                     <td class="text-right">{{ $a->correct_count }} / {{ $a->incorrect_count }} / {{ $a->unanswered_count }}</td>
                     <td class="num text-right font-semibold">{{ $F::marks($a->score) }}<span class="font-normal text-slate-500"> / {{ $F::marks($a->max_score) }}</span></td>
                     <td class="num text-right">{{ $F::marks($a->percentage) }}</td>

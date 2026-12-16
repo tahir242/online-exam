@@ -3,6 +3,7 @@
 namespace App\Services\Monitoring;
 
 use App\Models\AttemptActivityEvent;
+use App\Models\CameraSnapshot;
 use App\Models\Exam;
 use App\Models\ExamAttempt;
 use App\Models\ExamIncident;
@@ -56,15 +57,23 @@ class MonitoringService
             ->where(fn ($q) => $q->whereNotNull('selected_option_ids')->orWhereNotNull('answer_text'))
             ->groupBy('exam_attempt_id')->selectRaw('exam_attempt_id, COUNT(*) n')->pluck('n', 'exam_attempt_id');
         $seen = $live->isEmpty() ? [] : Cache::many($live->map(fn ($id) => 'attempt.seen.'.$id)->all());
+        // Latest camera event per live attempt, for examinations with camera monitoring.
+        $camera = $exam->camera_monitoring && $live->isNotEmpty() ? AttemptActivityEvent::whereIn('id', AttemptActivityEvent::whereIn('exam_attempt_id', $live)
+            ->whereIn('type', array_diff(AttemptActivityEvent::CAMERA_TYPES, ['camera_object']))->groupBy('exam_attempt_id')->selectRaw('MAX(id)'))
+            ->pluck('type', 'exam_attempt_id') : collect();
+
+        // Evidence photos still waiting for an invigilator's decision, per attempt (any attempt state).
+        $photos = $exam->camera_evidence ? CameraSnapshot::where('exam_id', $exam->id)->where('review', 'pending')->whereNotNull('path')
+            ->groupBy('exam_attempt_id')->selectRaw('exam_attempt_id, COUNT(*) n')->pluck('n', 'exam_attempt_id') : collect();
 
         $rows = [];
-        $counts = ['registered' => $regs->count(), 'not_started' => 0, 'writing' => 0, 'idle' => 0, 'submitted' => 0, 'flagged' => 0, 'violations' => 0];
+        $counts = ['registered' => $regs->count(), 'not_started' => 0, 'writing' => 0, 'idle' => 0, 'submitted' => 0, 'flagged' => 0, 'violations' => 0, 'photos' => 0];
         foreach ($regs as $r) {
             $a = $attempts[$r->user_id] ?? null;
             $row = ['user_id' => $r->user_id, 'name' => $r->name, 'username' => $r->username, 'ref' => $r->registration_no, 'photo' => (bool) $r->avatar_path,
                 'seat' => $r->seat_no, 'room_id' => $r->exam_room_id, 'room' => $r->room, 'attempt_id' => $a?->id, 'state' => 'not_started',
                 'answered' => 0, 'questions' => 0, 'remaining' => null, 'last_seen' => null, 'violations' => 0, 'flagged' => false,
-                'started' => $a?->started_at?->getTimestamp(), 'ip' => $a?->ip_address, 'reason' => $a?->submit_reason];
+                'started' => $a?->started_at?->getTimestamp(), 'ip' => $a?->ip_address, 'reason' => $a?->submit_reason, 'camera' => null, 'photos' => (int) ($a ? ($photos[$a->id] ?? 0) : 0)];
             if ($a) {
                 $row['questions'] = (int) $a->question_count;
                 $row['violations'] = (int) $a->violation_count;
@@ -75,6 +84,15 @@ class MonitoringService
                     $row['answered'] = (int) ($answered[$a->id] ?? 0);
                     $row['remaining'] = max(0, $a->deadline_at->getTimestamp() - $now);
                     $row['state'] = $last && ($now - $last) <= $idleAfter ? 'writing' : 'idle';
+                    // Shown only while the candidate is connected; with no signal the camera state is unknown.
+                    if ($exam->camera_monitoring && $row['state'] === 'writing') {
+                        $row['camera'] = match ($camera[$a->id] ?? null) {
+                            'camera_on', 'camera_restored' => 'ok',
+                            'camera_no_face' => 'no_face',
+                            'camera_multiple_faces' => 'multiple_faces',
+                            default => 'off',
+                        };
+                    }
                 } else {
                     $row['answered'] = (int) $a->answered_count;
                     $row['state'] = $a->status;
@@ -88,6 +106,7 @@ class MonitoringService
             };
             $counts['flagged'] += $row['flagged'] ? 1 : 0;
             $counts['violations'] += $row['violations'];
+            $counts['photos'] += $row['photos'];
             $rows[] = $row;
         }
 
@@ -98,7 +117,7 @@ class MonitoringService
     public function recentEvents(Exam $exam, int $limit = 30)
     {
         return AttemptActivityEvent::with('user:id,name,username')->where('exam_id', $exam->id)
-            ->whereIn('type', array_merge(AttemptActivityEvent::VIOLATION_TYPES, ['started', 'submitted', 'resumed', 'time_extended', 'terminated']))
+            ->whereIn('type', array_merge(AttemptActivityEvent::VIOLATION_TYPES, AttemptActivityEvent::CAMERA_ALERTS, ['started', 'submitted', 'resumed', 'time_extended', 'terminated']))
             ->latest('id')->take($limit)->get();
     }
 

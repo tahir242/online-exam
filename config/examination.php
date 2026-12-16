@@ -33,6 +33,10 @@ return [
         'heartbeat_seconds' => (int) env('EXAM_HEARTBEAT_SECONDS', 30),
         // Seconds of grace accepted after the deadline for in-flight autosaves.
         'save_grace_seconds' => (int) env('EXAM_SAVE_GRACE_SECONDS', 10),
+        // Camera evidence photos: days kept after the examination ends unless confirmed into an incident.
+        'camera_evidence_days' => (int) env('EXAM_CAMERA_EVIDENCE_DAYS', 30),
+        // Most evidence photos stored per attempt; alerts beyond this are still logged, without a photo.
+        'camera_evidence_max' => (int) env('EXAM_CAMERA_EVIDENCE_MAX', 20),
     ],
 
     // Question editor image uploads (re-encoded to WebP and stored privately).

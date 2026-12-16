@@ -67,6 +67,151 @@ document.addEventListener('alpine:init', () => {
             editors.delete(this.$el);
         },
     }));
+
+    /**
+     * Identity-photo upload with an on-device face check (resources/js/vision.js).
+     * <form x-data="photoCheck('/vendor/mediapipe')"> with <input x-ref="file" @change="check()">.
+     * Advisory only: staff can always upload the original, and any failure of the check uploads it.
+     */
+    Alpine.data('photoCheck', (base) => ({
+        busy: false,
+        result: null,
+        preview: null,
+        // The form is the component root. `this.$el` would be the element whose event called the method (the
+        // file input), and the prototype call still works if a field is ever named "submit".
+        submitForm() { HTMLFormElement.prototype.submit.call(this.$root); },
+        async check() {
+            const file = this.$refs.file.files[0];
+            if (!file) return;
+            this.busy = true;
+            try {
+                const { checkPortrait } = await import('./vision.js');
+                const result = await Promise.race([
+                    checkPortrait(file, base),
+                    new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 20000)),
+                ]);
+                if (result.ok) return this.submitForm();
+                this.result = result;
+                this.preview = result.crop ? URL.createObjectURL(result.crop) : null;
+            } catch (e) {
+                console.warn('Photo check unavailable, uploading without it:', e);
+                this.submitForm();
+            } finally {
+                this.busy = false;
+            }
+        },
+        useCrop() {
+            const data = new DataTransfer();
+            data.items.add(new File([this.result.crop], 'photo.jpg', { type: 'image/jpeg' }));
+            this.$refs.file.files = data.files;
+            this.submitForm();
+        },
+        uploadAnyway() { this.submitForm(); },
+        cancel() {
+            if (this.preview) URL.revokeObjectURL(this.preview);
+            this.result = this.preview = null;
+            this.$refs.file.value = '';
+        },
+    }));
+
+    /**
+     * Review list of camera evidence photos on a candidate's monitoring page. Photos load only when opened
+     * in the viewer; after a decision the page returns with ?review=1 and opens the next one to review.
+     */
+    Alpine.data('evidenceReview', (items, resume) => ({
+        items,
+        index: 0,
+        current: null,
+        confirming: false,
+        init() {
+            if (resume) this.$nextTick(() => this.openNext());
+        },
+        statusText(item) {
+            return { pending: 'To review', confirmed: 'Confirmed', dismissed: 'Dismissed' }[item.review] ?? item.review;
+        },
+        open(i) {
+            this.index = i;
+            this.current = this.items[i];
+            this.confirming = false;
+        },
+        openNext() {
+            const i = this.items.findIndex((item) => item.review === 'pending' && item.url);
+            if (i >= 0) this.open(i);
+        },
+        step(delta) {
+            const i = this.index + delta;
+            if (i >= 0 && i < this.items.length) this.open(i);
+        },
+        close() {
+            this.current = null;
+        },
+        key(e) {
+            if (!this.current || ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+            if (e.key === 'Escape') this.close();
+            if (e.key === 'ArrowLeft') this.step(-1);
+            if (e.key === 'ArrowRight') this.step(1);
+        },
+    }));
+
+    /**
+     * Camera test on the examination instructions page (camera-monitored examinations only).
+     * Asks for camera permission before the examination and shows whether one face is in view.
+     * Frames are analysed on this device only; nothing is sent.
+     */
+    Alpine.data('cameraCheck', (base) => ({
+        running: false,
+        starting: false,
+        message: '',
+        stream: null,
+        vision: null,
+        timer: null,
+        async toggle() {
+            if (this.starting) return; // a second click while the camera opens would open a second stream
+            if (this.running) return this.stop();
+            this.starting = true;
+            this.message = 'Starting camera…';
+            try {
+                this.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+            } catch (e) {
+                this.starting = false;
+                this.message = e?.name === 'NotAllowedError'
+                    ? 'Camera permission was refused. Allow the camera in your browser settings, or start without it.'
+                    : 'No camera was found. You can still start the examination.';
+                return;
+            }
+            this.starting = false;
+            this.running = true;
+            const video = this.$refs.video;
+            video.srcObject = this.stream;
+            await video.play();
+            try {
+                const { Vision } = await import('./vision.js');
+                this.vision = new Vision(base);
+                await this.vision.start();
+            } catch (e) {
+                console.warn(e);
+                this.message = 'The camera works, but face checking is not supported in this browser.';
+                return;
+            }
+            this.message = 'Checking…';
+            this.timer = setInterval(async () => {
+                if (video.readyState < 2) return;
+                try {
+                    const n = (await this.vision.detect(video)).faces.length;
+                    this.message = n === 1 ? '✓ Your face is visible.' : n === 0 ? 'Your face is not visible – check the light and camera position.' : 'More than one face is in view.';
+                } catch (_) {}
+            }, 1000);
+        },
+        stop() {
+            clearInterval(this.timer);
+            this.stream?.getTracks().forEach((t) => t.stop());
+            this.vision?.close();
+            this.stream = this.vision = null;
+            this.running = false;
+            this.message = '';
+        },
+        destroy() { this.stop(); },
+    }));
 });
 
 /** Label each table cell with its column header, for the stacked mobile layout (see .table in app.css). */

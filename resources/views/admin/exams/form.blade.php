@@ -88,6 +88,24 @@
             </div>
         </div>
 
+        <div class="card" x-data="{ camera: @js((bool) old('camera_monitoring', $exam->camera_monitoring)) }">
+            <div class="card-header"><h2 class="font-display font-semibold">Camera monitoring</h2><span class="text-xs text-slate-500">Optional. Detection runs in the candidate's browser. Video is never sent or stored; photos only if you turn on evidence below.</span></div>
+            <div class="card-body grid gap-4">
+                <x-checkbox name="camera_monitoring" label="Ask candidates to turn on their camera" :checked="$exam->camera_monitoring" x-model="camera"
+                            help="Invigilators see when no face or more than one face is in view for a few seconds, and when the camera is off. Unless set below, these alerts do not count toward the activity policy and never end an attempt." />
+                <div x-show="camera" x-cloak class="grid gap-4 border-l-2 border-slate-200 pl-4">
+                    <x-checkbox name="camera_detect_objects" label="Also report a phone, book or laptop seen by the camera" :checked="$exam->camera_detect_objects"
+                                help="Detection is approximate and uses more processing power on the candidate's computer." />
+                    <x-checkbox name="camera_evidence" label="Save a photo as evidence when the camera raises an alert" :checked="$exam->camera_evidence"
+                                help="One still photo per alert (no face, more than one face, an object), at most {{ config('examination.exam.camera_evidence_max') }} per candidate. Candidates are told before they start. Stored privately; only administrators and this examination's invigilators can view them. Deleted when an invigilator dismisses the alert, and {{ config('examination.exam.camera_evidence_days') }} days after the examination ends unless confirmed into an incident." />
+                    <x-checkbox name="camera_counts_as_violation" label="Count camera alerts as violations" :checked="$exam->camera_counts_as_violation"
+                                help="Each alert – including the camera being off or unavailable – adds to the violation count and follows the activity policy above (warning, flag or automatic submission). Candidates are told before they start and warned at each alert." />
+                    <x-input name="camera_max_alerts" type="number" min="0" max="100" label="Submit the examination after this many camera alerts (0 = never)" :value="$exam->camera_max_alerts ?? 0"
+                             help="Independent of the activity policy. Candidates are warned at each alert. Detection can be wrong (for example in poor light), so choose a number that allows for mistakes; with no camera the first alert is sent at the start." class="max-w-md" />
+                </div>
+            </div>
+        </div>
+
         <div class="card">
             <div class="card-body flex flex-wrap items-center justify-between gap-4">
                 <x-select name="status" label="Status" :options="['draft' => 'Draft – not visible to candidates', 'scheduled' => 'Scheduled – candidates can start in the window']" :value="in_array($exam->status, ['draft', 'scheduled']) ? $exam->status : 'draft'" :required="true" class="min-w-80" />

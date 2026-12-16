@@ -19,11 +19,12 @@
         'heartbeat' => max(10, $heartbeat),
         'requireFullscreen' => (bool) $exam->require_fullscreen,
         'maxViolations' => (int) $exam->max_violations,
+        'camera' => $exam->camera_monitoring ? ['base' => asset('vendor/mediapipe'), 'objects' => (bool) $exam->camera_detect_objects, 'evidence' => (bool) $exam->camera_evidence] : null,
         'finishedUrl' => route('attempt.finished', $attempt),
         'urls' => [
             'state' => route('attempt.state', $attempt), 'save' => route('attempt.save', $attempt),
             'event' => route('attempt.event', $attempt), 'heartbeat' => route('attempt.heartbeat', $attempt),
-            'submit' => route('attempt.submit', $attempt),
+            'submit' => route('attempt.submit', $attempt), 'snapshot' => route('attempt.snapshot', $attempt),
         ],
     ]))" x-cloak @keydown.window="keydown($event)" class="flex h-dvh flex-col">
 
@@ -39,6 +40,15 @@
         {{-- Compact timer: always on small screens, and on large screens while the side panel is hidden --}}
         <span class="rounded-md px-2.5 py-1 font-mono text-base font-bold tabular-nums" :class="[remaining <= 300 ? 'bg-red-600' : 'bg-white/15', panelOpen ? 'lg:hidden' : '']"
               role="timer" aria-label="Time remaining" x-text="clock"></span>
+
+        {{-- Camera monitoring indicator: candidates always see when the camera is in use and what it reports,
+             on every screen size (the label is shortened on phones). When the camera is off it retries on click. --}}
+        <button type="button" x-show="camera" x-cloak class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-xs font-medium enabled:hover:bg-white/25 disabled:cursor-default"
+                :disabled="camera !== 'off'" @click="startCamera()" :title="camera === 'off' ? 'Turn the camera on' : ''" aria-live="polite">
+            <span class="size-2 rounded-full" :class="{ 'bg-emerald-300': camera === 'ok', 'bg-sky-300': camera === 'starting', 'bg-amber-300': camera === 'no_face' || camera === 'multiple_faces', 'bg-slate-300': camera === 'off' }"></span>
+            <span class="hidden md:inline" x-text="{ starting: 'Starting camera…', ok: 'Camera on', no_face: 'Camera: face not visible', multiple_faces: 'Camera: more than one face', off: 'Camera off – turn on' }[camera]"></span>
+            <span class="md:hidden" x-text="{ starting: 'Camera…', ok: 'Camera on', no_face: 'No face', multiple_faces: '2+ faces', off: 'Camera off' }[camera]"></span>
+        </button>
 
         <div class="hidden items-center gap-2.5 sm:flex">
             <span class="max-w-48 truncate text-sm font-medium">{{ auth()->user()->name }}</span>
@@ -263,10 +273,13 @@
     <div x-show="warning" class="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4" role="alertdialog" aria-modal="true">
         <div class="card w-full max-w-md border-amber-300">
             <div class="card-body space-y-3 text-center">
-                <x-icon name="warning" class="mx-auto size-10 text-amber-600" />
-                <p class="font-display text-lg font-semibold">Please stay on the examination screen</p>
+                <x-icon name="warning" class="mx-auto size-10 text-amber-600" x-show="warning?.kind !== 'camera'" />
+                <x-icon name="camera" class="mx-auto size-10 text-amber-600" x-show="warning?.kind === 'camera'" x-cloak />
+                <p class="font-display text-lg font-semibold" x-text="warning?.kind === 'camera' ? 'Camera alert' : 'Please stay on the examination screen'">Please stay on the examination screen</p>
                 <p class="text-sm text-slate-700" x-text="warning?.message"></p>
-                <p class="text-xs text-slate-500" x-show="warning?.max">Recorded: <span x-text="warning?.count"></span> of <span x-text="warning?.max"></span> allowed.</p>
+                <p class="rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-900" x-show="warning?.tip" x-text="warning?.tip" x-cloak></p>
+                <p class="text-xs text-slate-500" x-show="warning?.max && warning?.limit !== 'camera'">Recorded: <span x-text="warning?.count"></span> of <span x-text="warning?.max"></span> allowed.</p>
+                <p class="text-sm font-medium text-amber-900" x-show="warning?.max && warning?.limit === 'camera'" x-cloak>Camera alerts: <span x-text="warning?.count"></span> of <span x-text="warning?.max"></span>. At <span x-text="warning?.max"></span> your examination is submitted automatically.</p>
                 <button type="button" class="btn-primary" @click="warning = null; event('warning_shown')">I understand – continue</button>
             </div>
         </div>

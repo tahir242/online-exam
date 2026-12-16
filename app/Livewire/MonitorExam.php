@@ -37,7 +37,7 @@ class MonitorExam extends Component
         $rows = collect($snap['rows'])
             ->when($this->roomId, fn ($c) => $c->where('room_id', $this->roomId))
             ->when($this->filter !== 'all', fn ($c) => $c->filter(fn ($r) => match ($this->filter) {
-                'attention' => $r['flagged'] || $r['state'] === 'idle' || $r['violations'] > 0,
+                'attention' => $r['flagged'] || $r['state'] === 'idle' || $r['violations'] > 0 || $r['photos'] > 0 || in_array($r['camera'] ?? null, ['no_face', 'multiple_faces', 'off'], true),
                 'submitted' => in_array($r['state'], ['submitted', 'auto_submitted', 'terminated'], true),
                 default => $r['state'] === $this->filter,
             }))
