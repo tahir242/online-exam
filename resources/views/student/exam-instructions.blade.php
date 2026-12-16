@@ -44,7 +44,7 @@
                                         <strong>No photos are taken or saved.</strong> Only the alert itself (its type and time) is recorded.
                                     @endif
                                 </span></li>
-                                <li class="flex gap-2"><x-icon name="eye" class="mt-0.5 size-4 shrink-0 text-slate-500" /><span>An alert is raised when {{ $alerts->join(', ', ' or ') }} for a few seconds. Alerts are shown to the invigilator and count like leaving the examination screen.</span></li>
+                                <li class="flex gap-2"><x-icon name="eye" class="mt-0.5 size-4 shrink-0 text-slate-500" /><span>An alert is raised when {{ $alerts->join(', ', ' or ') }} for a few seconds. Alerts are shown to the invigilator.</span></li>
                                 <li class="flex gap-2"><x-icon name="eye" class="mt-0.5 size-4 shrink-0 text-slate-500" /><span>A working camera is needed: if it goes off, the examination screen is covered until it is back, and the time keeps running.</span></li>
                             </ul>
                             <label class="mt-4 flex items-start gap-2 rounded-lg bg-slate-50 p-3 font-medium text-ink">

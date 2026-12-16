@@ -369,7 +369,7 @@ class CameraEvidenceTest extends TestCase
         [$candidate, $attempt] = $this->start($exam);
         $this->actingAs($candidate)->get(route('attempt.take', $attempt))->assertOk()
             ->assertSee('one still photo is saved as evidence at each camera alert')
-            ->assertSee('Each alert counts like leaving the screen')
+            ->assertSee('Each camera alert is recorded as an activity event')
             ->assertSee('After 3 times, your examination is', false);
     }
 }
