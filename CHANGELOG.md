@@ -6,17 +6,28 @@ While the version is `0.x`, minor releases may contain breaking changes; they ar
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-16
+
 ### Added
 - Optional "looking away" camera alert per examination: raised when the candidate's head stays turned to the side, down or up for about 8 seconds compared with their own usual position (head angle from MediaPipe Face Landmarker, computed in the browser). Looking at the keyboard while typing is ignored. Works with evidence photos like the other alerts.
+- Camera consent: camera-monitored examinations show a notice on the start page (the picture is checked on the candidate's computer only; no video is recorded, sent or stored; which photos are saved, who sees them and when they are deleted; what raises an alert). The camera test and the start need the candidate's agreement, which is recorded on their timeline.
 - Invigilators can reopen an attempt that was submitted (for example by mistake) or submitted automatically, before any examiner marking or result review. Saved answers are kept, automatic marks are cleared, extra minutes can be given, and an incident is recorded.
 
 ### Changed
-- Camera alerts are now ordinary activity events: they count toward the examination's *Warn after*, *Action after* and *Action* settings. The separate settings "Count camera alerts as violations" and "Submit after N camera alerts" are removed (migration drops `camera_counts_as_violation` and `camera_max_alerts`).
-- Camera monitoring now requires a working camera: candidates can start only after the camera test sees them, and if the camera goes off the examination screen is covered until it is back. Camera off is not counted and never submits an attempt.
-- The exam form puts browser activity and camera settings in one *Monitoring* section.
-- The candidate's monitoring page shows the timeline, incidents and camera evidence in tabs, with paging. Evidence photos appear as thumbnails (filtered by review state); the viewer keeps a fixed size and never shows the previous photo while the next one loads. Seeing thumbnails is audit-logged once an hour per person and photo; opening a full photo is logged every time.
-- Camera-monitored examinations ask for the candidate's consent on the start page before the camera test: the notice says the picture is checked on the computer only, that no video is recorded, sent or stored, which photos are saved (only with evidence photos, with who sees them and when they are deleted) and what raises an alert. Starting needs the consent, which is recorded on the candidate's timeline.
+- **Upgrading:** run `php artisan migrate` (two new migrations). The second removes the per-examination settings "Count camera alerts as violations" and "Submit after N camera alerts" (columns `camera_counts_as_violation` and `camera_max_alerts`); review the activity settings of camera-monitored examinations afterwards.
+- Camera alerts are now ordinary activity events: no face, more than one face, looking away and objects count toward the examination's *Warn candidate after*, *Action after* and *Action* settings, like tab switches.
+- Camera monitoring now requires a working camera: candidates can start only after the camera test sees them, and if the camera goes off the examination screen is covered until it is back. Camera off is never counted and never submits an attempt (before, a denied camera could end an examination).
+- The exam form puts browser activity and camera settings in one *Monitoring* section: what is watched, then what happens.
+- The candidate's monitoring page shows the timeline (newest first), incidents and camera evidence in tabs, with paging. Evidence photos appear as thumbnails, newest first, filtered by review state. Seeing thumbnails is audit-logged once an hour per person and photo; opening a full photo is logged every time.
 - Releases are marked as pre-releases only when the tag has a suffix (for example `v1.2.0-rc.1`); `v0.x` versions are full releases.
+
+### Fixed
+- The evidence photo viewer showed the previous photo under the next alert's details while the next photo loaded, and changed size while loading.
+- Reopening an attempt now checks the marking and result rules again after locking the attempt, so a mark saved at the same moment blocks it.
+- Camera options left out of an examination update are saved as off.
+
+### Security
+- Symfony components updated to 8.2.2 (CVE-2026-149619, CVE-2026-149620 and CVE-2026-149621 in `symfony/routing`, and other advisories for 8.2.1).
 
 ## [0.2.0] - 2026-12-16
 
@@ -60,6 +71,7 @@ First public release.
 - `app:install` and `app:create-admin` commands.
 - Community health files, issue/PR templates, CI and release workflows.
 
-[Unreleased]: https://github.com/tahir242/online-exam/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/tahir242/online-exam/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/tahir242/online-exam/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/tahir242/online-exam/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/tahir242/online-exam/releases/tag/v0.1.0
