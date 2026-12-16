@@ -47,7 +47,7 @@ In each examination's form, under *Camera monitoring*:
 
 | Setting | Default | Effect |
 |---|---|---|
-| Ask candidates to turn on their camera | Off | The instructions page explains the monitoring and offers a camera test. During the examination one frame every two seconds is checked **in the candidate's browser**; invigilators see when no face or more than one face is in view for five seconds, and when the camera is off. No video is sent or stored. |
+| Ask candidates to turn on their camera | Off | The start page offers a camera test; the examination's help panel explains the monitoring. During the examination one frame every two seconds is checked **in the candidate's browser**; invigilators see when no face or more than one face is in view for five seconds, and when the camera is off. No video is sent or stored. |
 | Also report a phone, book or laptop | Off | Adds object detection (about every four seconds, on the CPU). Approximate: a clear sighting is reported at once, a weak one only when seen twice in a row. A hint for invigilators only. Needs more processing power on the candidate's computer. |
 | Also report looking away from the screen | Off | Alerts when the candidate's head stays turned to the side, down or up for about 8 seconds, compared with their own usual position. Short glances and looking at the keyboard while typing are ignored. Approximate (glasses, a low camera or looking down to think can cause false alerts). Uses one more model (3.6 MB). |
 | Save a photo as evidence when the camera raises an alert | Off | One still photo per alert (no face, more than one face, looking away, an object) is uploaded and stored privately. Invigilators of the examination and administrators review each photo on the candidate's monitoring page: **Confirm** records an incident and keeps the photo; **Dismiss** deletes it. Candidates are not shown the photos, and the submitted page does not show violation details. |
@@ -56,7 +56,7 @@ In each examination's form, under *Camera monitoring*:
 
 With the last three off (the default), camera alerts are information for invigilators only: they never count, flag or submit, and candidates without a camera can still sit the examination. With alert counting or an alert limit, a candidate without a working camera gets an alert at the start, so the camera becomes effectively required. Detection makes mistakes (poor light, glasses, a face turned away); choose limits that allow for that, and prefer flagging plus human review to automatic submission.
 
-The instructions page tells candidates exactly which of these apply before they start: whether photos are saved, who can see them and when they are deleted, and whether alerts count or end the examination.
+The help panel inside the examination tells candidates which of these apply: whether photos are saved and whether alerts count or end the examination. Each alert also shows an on-screen warning. If your rules require informing candidates before they start, do so in the examination's instructions text.
 
 Installation-wide limits for evidence photos, in `.env`:
 

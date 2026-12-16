@@ -292,17 +292,20 @@ class CameraEvidenceTest extends TestCase
         $this->actingAs($admin)->post(route('admin.exams.store'), $form(['code' => 'EV-3', 'camera_monitoring' => 1, 'camera_max_alerts' => 500]))->assertSessionHasErrors('camera_max_alerts');
     }
 
-    public function test_candidates_are_told_about_photos_and_consequences_before_starting(): void
+    public function test_the_start_page_shows_only_the_camera_test_and_the_exam_help_explains_photos_and_consequences(): void
     {
         $exam = $this->evidenceExam(['camera_counts_as_violation' => true, 'camera_max_alerts' => 3]);
         $student = $this->makeUser(User::ROLE_STUDENT);
         $this->register($student, $exam);
 
         $this->actingAs($student)->get(route('student.exam.show', $exam))->assertOk()
-            ->assertSee('One still photo is saved at each alert')
+            ->assertSee('Camera test')->assertSee('Test my camera')
+            ->assertDontSee('This examination uses your camera')->assertDontSee('saved as evidence');
+
+        [$candidate, $attempt] = $this->start($exam);
+        $this->actingAs($candidate)->get(route('attempt.take', $attempt))->assertOk()
+            ->assertSee('one still photo is saved as evidence at each camera alert')
             ->assertSee('Each alert counts as a violation.')
-            ->assertSee('After 3 alerts your examination is submitted automatically.')
-            ->assertSee('your camera is off')
-            ->assertDontSee('Nothing is recorded');
+            ->assertSee('After 3 alerts your examination is submitted automatically.');
     }
 }

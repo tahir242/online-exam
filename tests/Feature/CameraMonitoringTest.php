@@ -100,8 +100,8 @@ class CameraMonitoringTest extends TestCase
         $this->assertSame('looking_away', collect($monitor->snapshot($exam)['rows'])->firstWhere('user_id', $student->id)['camera']);
         $this->actingAs($this->makeUser(User::ROLE_ADMIN))->get(route('monitoring.exam', $exam))->assertOk()->assertSee('Camera: looking away');
 
-        // Candidates are told before starting.
-        $this->actingAs($student)->get(route('student.exam.show', $exam))->assertOk()->assertSee('you keep looking away from the screen');
+        // The exam help tells candidates about it.
+        $this->actingAs($student)->get(route('attempt.take', $attempt))->assertOk()->assertSee('when you keep looking away from the screen');
     }
 
     public function test_invigilators_see_the_camera_state_and_alerts(): void
@@ -155,8 +155,7 @@ class CameraMonitoringTest extends TestCase
         $this->register($student, $exam);
 
         $this->actingAs($student)->get(route('student.exam.show', $exam))->assertOk()
-            ->assertSee('This examination uses your camera')->assertSee('Nothing is recorded: your camera is checked on this computer only.')
-            ->assertSee('alerts never submit or end your examination');
+            ->assertSee('Camera test')->assertSee('Test my camera')->assertDontSee('This examination uses your camera');
     }
 
     public function test_camera_events_are_capped_per_attempt(): void
