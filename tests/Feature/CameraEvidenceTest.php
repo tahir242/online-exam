@@ -34,7 +34,7 @@ class CameraEvidenceTest extends TestCase
     {
         $student = $this->makeUser(User::ROLE_STUDENT);
         $this->register($student, $exam);
-        $this->actingAs($student)->post(route('student.exam.start', $exam), ['confirm_identity' => 1, 'agree' => 1, 'camera_ready' => 1])->assertRedirect();
+        $this->actingAs($student)->post(route('student.exam.start', $exam), ['confirm_identity' => 1, 'agree' => 1, 'camera_consent' => 1, 'camera_ready' => 1])->assertRedirect();
 
         return [$student, ExamAttempt::where('user_id', $student->id)->where('exam_id', $exam->id)->firstOrFail()];
     }
@@ -88,11 +88,11 @@ class CameraEvidenceTest extends TestCase
         $this->register($student, $exam);
         $this->assertTrue($exam->cameraRequired());
 
-        $this->actingAs($student)->get(route('student.exam.show', $exam))->assertOk()->assertSee('This examination needs a working camera');
-        $this->actingAs($student)->post(route('student.exam.start', $exam), ['confirm_identity' => 1, 'agree' => 1])
+        $this->actingAs($student)->get(route('student.exam.show', $exam))->assertOk()->assertSee('A working camera is needed');
+        $this->actingAs($student)->post(route('student.exam.start', $exam), ['confirm_identity' => 1, 'agree' => 1, 'camera_consent' => 1])
             ->assertSessionHasErrors('camera_ready');
         $this->assertSame(0, ExamAttempt::where('exam_id', $exam->id)->count());
-        $this->actingAs($student)->post(route('student.exam.start', $exam), ['confirm_identity' => 1, 'agree' => 1, 'camera_ready' => 1])
+        $this->actingAs($student)->post(route('student.exam.start', $exam), ['confirm_identity' => 1, 'agree' => 1, 'camera_consent' => 1, 'camera_ready' => 1])
             ->assertRedirect();
 
         // Without camera monitoring nothing changes.
@@ -101,6 +101,38 @@ class CameraEvidenceTest extends TestCase
         $this->assertFalse($plain->cameraRequired());
         $this->actingAs($student)->get(route('student.exam.show', $plain))->assertDontSee('Camera test');
         $this->actingAs($student)->post(route('student.exam.start', $plain), ['confirm_identity' => 1, 'agree' => 1])->assertRedirect()->assertSessionHasNoErrors();
+    }
+
+    public function test_candidates_agree_to_camera_monitoring_before_starting(): void
+    {
+        $student = $this->makeUser(User::ROLE_STUDENT);
+        $plain = $this->makeExam(['camera_monitoring' => true]);
+        $this->register($student, $plain);
+        $this->actingAs($student)->get(route('student.exam.show', $plain))->assertOk()
+            ->assertSee('No video is recorded, sent or stored.')->assertSee('No photos are taken or saved.')
+            ->assertSee('I agree to camera monitoring for this examination');
+
+        $this->actingAs($student)->post(route('student.exam.start', $plain), ['confirm_identity' => 1, 'agree' => 1, 'camera_ready' => 1])
+            ->assertSessionHasErrors('camera_consent');
+        $this->assertSame(0, ExamAttempt::where('exam_id', $plain->id)->count());
+
+        $this->actingAs($student)->post(route('student.exam.start', $plain), ['confirm_identity' => 1, 'agree' => 1, 'camera_consent' => 1, 'camera_ready' => 1])->assertRedirect();
+        $attempt = ExamAttempt::where('exam_id', $plain->id)->sole();
+        $consent = AttemptActivityEvent::where('exam_attempt_id', $attempt->id)->where('type', 'consented_camera')->sole();
+        $this->assertSame('Agreed to camera monitoring', $consent->label());
+        $this->assertSame(0, $attempt->fresh()->violation_count);
+
+        // With evidence photos the notice says so, with who sees them and when they are deleted.
+        $evidence = $this->evidenceExam();
+        $this->register($student, $evidence);
+        $this->actingAs($student)->get(route('student.exam.show', $evidence))->assertOk()
+            ->assertSee('one still photo is saved as evidence', false)->assertDontSee('No photos are taken or saved.')
+            ->assertSee(config('examination.exam.camera_evidence_days').' days after the examination');
+
+        // Examinations without the camera ask nothing.
+        $none = $this->makeExam();
+        $this->register($student, $none);
+        $this->actingAs($student)->get(route('student.exam.show', $none))->assertOk()->assertDontSee('camera monitoring');
     }
 
     public function test_camera_off_is_never_counted_or_submitted(): void
@@ -332,7 +364,7 @@ class CameraEvidenceTest extends TestCase
 
         $this->actingAs($student)->get(route('student.exam.show', $exam))->assertOk()
             ->assertSee('Camera test')->assertSee('Test my camera')
-            ->assertDontSee('This examination uses your camera')->assertDontSee('saved as evidence');
+            ->assertSee('This examination uses your camera');
 
         [$candidate, $attempt] = $this->start($exam);
         $this->actingAs($candidate)->get(route('attempt.take', $attempt))->assertOk()

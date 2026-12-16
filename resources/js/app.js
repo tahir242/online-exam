@@ -254,6 +254,7 @@ document.addEventListener('alpine:init', () => {
     Alpine.data('cameraCheck', (base, pose = false) => ({
         running: false,
         starting: false,
+        consent: false, // the candidate's agreement to camera monitoring; the test runs only after it
         ready: false,
         message: '',
         stream: null,

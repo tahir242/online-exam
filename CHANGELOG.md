@@ -15,7 +15,7 @@ While the version is `0.x`, minor releases may contain breaking changes; they ar
 - Camera monitoring now requires a working camera: candidates can start only after the camera test sees them, and if the camera goes off the examination screen is covered until it is back. Camera off is not counted and never submits an attempt.
 - The exam form puts browser activity and camera settings in one *Monitoring* section.
 - The candidate's monitoring page shows the timeline, incidents and camera evidence in tabs, with paging. Evidence photos appear as thumbnails (filtered by review state); the viewer keeps a fixed size and never shows the previous photo while the next one loads. Seeing thumbnails is audit-logged once an hour per person and photo; opening a full photo is logged every time.
-- The exam start page shows only a camera test for camera-monitored examinations; the explanation of camera alerts, photos and their effect is in the examination's help panel.
+- Camera-monitored examinations ask for the candidate's consent on the start page before the camera test: the notice says the picture is checked on the computer only, that no video is recorded, sent or stored, which photos are saved (only with evidence photos, with who sees them and when they are deleted) and what raises an alert. Starting needs the consent, which is recorded on the candidate's timeline.
 - Releases are marked as pre-releases only when the tag has a suffix (for example `v1.2.0-rc.1`); `v0.x` versions are full releases.
 
 ## [0.2.0] - 2026-12-16
