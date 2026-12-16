@@ -28,7 +28,7 @@
                     {{-- Camera test before starting (camera-monitored examinations). Advisory only: candidates can start without a camera. --}}
                     <section class="rounded-lg border border-line p-4 text-sm" x-data="cameraCheck(@js(asset('vendor/mediapipe')), @js((bool) $exam->camera_detect_looking_away))" aria-labelledby="camera-heading">
                         <h2 id="camera-heading" class="flex items-center gap-2 font-semibold"><x-icon name="camera" class="size-5 shrink-0 text-slate-500" /> Camera test</h2>
-                        <p class="mt-1 text-slate-600">Sit facing the camera in good light{{ $exam->camera_detect_objects ? ', with no phone or books in view' : '' }}, and check that it sees you.</p>
+                        <p class="mt-1 text-slate-600">Sit facing the camera in good light{{ $exam->camera_detect_objects ? ', with no phone or books in view' : '' }}, and check that it sees you.@if ($exam->cameraRequired()) <strong class="text-ink">This examination needs a working camera: you can start once the test sees you.</strong>@endif</p>
                         <div class="mt-3 flex flex-wrap items-center gap-3">
                             <button type="button" class="btn-secondary btn-sm" @click="toggle()" :disabled="starting" x-text="running ? 'Stop camera test' : 'Test my camera'">Test my camera</button>
                             <span role="status" aria-live="polite" class="font-medium" x-text="message"></span>
@@ -41,7 +41,7 @@
 
         <div class="card h-fit">
             <div class="card-header"><h2 class="font-display font-semibold">Confirm and start</h2></div>
-            <form method="POST" action="{{ route('student.exam.start', $exam) }}" class="card-body space-y-4" x-data="{ busy: false }" @submit="busy = true">
+            <form method="POST" action="{{ route('student.exam.start', $exam) }}" class="card-body space-y-4" x-data="{ busy: false, cameraReady: false }" @camera-ready.window="cameraReady = true" @submit="busy = true">
                 @csrf
                 <div class="flex items-center gap-4 rounded-lg bg-slate-50 p-3"><x-avatar :user="auth()->user()" size="lg" class="rounded-lg" />
                 <dl class="space-y-1 text-sm">
@@ -53,7 +53,14 @@
                 @if ($check['ok'])
                     <x-checkbox name="confirm_identity" label="These are my details." value="yes" />
                     <x-checkbox name="agree" label="I have read the instructions and agree to start the examination." value="yes" />
-                    <button class="btn-primary w-full py-3 text-base" :disabled="busy">{{ $check['attempt'] ? 'Continue examination' : 'Start examination' }}</button>
+                    @if ($exam->cameraRequired())
+                        <input type="hidden" name="camera_ready" :value="cameraReady ? 1 : ''">
+                        <button class="btn-primary w-full py-3 text-base" :disabled="busy || !cameraReady">{{ $check['attempt'] ? 'Continue examination' : 'Start examination' }}</button>
+                        <p class="text-center text-xs text-slate-500" x-show="!cameraReady">Run the camera test first – this examination needs a working camera.</p>
+                        @error('camera_ready')<p class="field-error">{{ $message }}</p>@enderror
+                    @else
+                        <button class="btn-primary w-full py-3 text-base" :disabled="busy">{{ $check['attempt'] ? 'Continue examination' : 'Start examination' }}</button>
+                    @endif
                 @else
                     <p class="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{{ $check['reason'] }}</p>
                     @if ($exam->state() === 'upcoming')

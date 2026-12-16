@@ -169,6 +169,23 @@ class MonitoringController extends Controller
         return back()->with('success', 'The attempt has been ended and submitted. Answers saved so far will be evaluated.');
     }
 
+    public function reopen(Request $request, ExamAttempt $attempt): RedirectResponse
+    {
+        Gate::authorize('monitor', $attempt);
+        abort_unless($request->user()->can('incidents.manage'), 403);
+        $data = $request->validate([
+            'minutes' => ['nullable', 'integer', 'min:0', 'max:120'],
+            'reason' => ['required', 'string', 'min:5', 'max:1000'],
+        ], ['reason.required' => 'A reason is required to reopen an attempt.']);
+        try {
+            $this->monitoring->reopen($attempt, $request->user(), (int) ($data['minutes'] ?? 0), $data['reason']);
+        } catch (ExamRuleException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('success', 'The attempt is open again. The candidate can continue from the examination page with their saved answers.');
+    }
+
     public function extend(Request $request, ExamAttempt $attempt): RedirectResponse
     {
         Gate::authorize('monitor', $attempt);

@@ -191,6 +191,7 @@
                         <li class="flex gap-3"><x-icon name="eye" class="mt-0.5 size-5 shrink-0 text-brand" /><span><strong>Camera monitoring is on.</strong> Your camera is checked on this computer; no video is sent or stored{{ $exam->camera_evidence ? ', but one still photo is saved as evidence at each camera alert' : '' }}. An alert is raised when your face is not visible or more than one face is in view for a few seconds{{ $exam->camera_detect_looking_away ? ', when you keep looking away from the screen (looking at the keyboard while typing is fine)' : '' }}{{ $exam->camera_detect_objects ? ', or when a phone, book or laptop is seen' : '' }}.
                             @if ($exam->camera_counts_as_violation || $exam->camera_max_alerts)
                                 {{ $exam->camera_counts_as_violation ? 'Each alert counts as a violation.' : '' }} {{ $exam->camera_max_alerts ? 'After '.$exam->camera_max_alerts.' alerts your examination is submitted automatically.' : '' }}
+                                Keep your camera on: while it is off, the examination screen is covered until it is back, and the time keeps running.
                             @else
                                 Alerts never submit your examination.
                             @endif</span></li>

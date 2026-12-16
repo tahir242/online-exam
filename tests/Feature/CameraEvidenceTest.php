@@ -34,7 +34,7 @@ class CameraEvidenceTest extends TestCase
     {
         $student = $this->makeUser(User::ROLE_STUDENT);
         $this->register($student, $exam);
-        $this->actingAs($student)->post(route('student.exam.start', $exam), ['confirm_identity' => 1, 'agree' => 1])->assertRedirect();
+        $this->actingAs($student)->post(route('student.exam.start', $exam), ['confirm_identity' => 1, 'agree' => 1, 'camera_ready' => 1])->assertRedirect();
 
         return [$student, ExamAttempt::where('user_id', $student->id)->where('exam_id', $exam->id)->firstOrFail()];
     }
@@ -80,7 +80,7 @@ class CameraEvidenceTest extends TestCase
         $exam = $this->makeExam(['camera_monitoring' => true, 'camera_max_alerts' => 2, 'max_violations' => 0]);
         [$student, $attempt] = $this->start($exam);
 
-        $this->actingAs($student)->postJson(route('attempt.event', $attempt), ['type' => 'camera_unavailable', 'reason' => 'no_camera'])
+        $this->actingAs($student)->postJson(route('attempt.event', $attempt), ['type' => 'camera_multiple_faces'])
             ->assertOk()->assertJson(['warn' => true, 'count' => 1, 'max' => 2, 'action' => null]);
         $this->actingAs($student)->postJson(route('attempt.event', $attempt), ['type' => 'camera_no_face'])->assertJson(['action' => 'submitted']);
 
@@ -91,6 +91,41 @@ class CameraEvidenceTest extends TestCase
 
         // Further alerts after submission change nothing.
         $this->actingAs($student)->postJson(route('attempt.event', $attempt), ['type' => 'camera_no_face'])->assertJson(['action' => null, 'warn' => false]);
+    }
+
+    public function test_a_required_camera_must_pass_the_test_before_starting(): void
+    {
+        $student = $this->makeUser(User::ROLE_STUDENT);
+        $required = $this->makeExam(['camera_monitoring' => true, 'camera_max_alerts' => 3]);
+        $this->register($student, $required);
+        $this->assertTrue($required->cameraRequired());
+
+        $this->actingAs($student)->get(route('student.exam.show', $required))->assertOk()->assertSee('This examination needs a working camera');
+        $this->actingAs($student)->post(route('student.exam.start', $required), ['confirm_identity' => 1, 'agree' => 1])
+            ->assertSessionHasErrors('camera_ready');
+        $this->assertSame(0, ExamAttempt::where('exam_id', $required->id)->count());
+        $this->actingAs($student)->post(route('student.exam.start', $required), ['confirm_identity' => 1, 'agree' => 1, 'camera_ready' => 1])
+            ->assertRedirect();
+
+        // Without consequences the camera stays optional.
+        $optional = $this->makeExam(['camera_monitoring' => true]);
+        $this->register($student, $optional);
+        $this->assertFalse($optional->cameraRequired());
+        $this->actingAs($student)->get(route('student.exam.show', $optional))->assertDontSee('needs a working camera');
+        $this->actingAs($student)->post(route('student.exam.start', $optional), ['confirm_identity' => 1, 'agree' => 1])->assertRedirect()->assertSessionHasNoErrors();
+    }
+
+    public function test_camera_off_is_never_counted_or_submitted(): void
+    {
+        $exam = $this->makeExam(['camera_monitoring' => true, 'camera_counts_as_violation' => true, 'camera_max_alerts' => 1, 'max_violations' => 1, 'violation_action' => 'auto_submit']);
+        [$student, $attempt] = $this->start($exam);
+
+        foreach (['denied', 'no_camera', 'ended'] as $reason) {
+            $this->actingAs($student)->postJson(route('attempt.event', $attempt), ['type' => 'camera_unavailable', 'reason' => $reason])
+                ->assertOk()->assertJson(['warn' => false, 'action' => null, 'status' => 'in_progress']);
+        }
+        $this->assertSame(0, $attempt->fresh()->violation_count);
+        $this->actingAs($student)->get(route('attempt.take', $attempt))->assertOk()->assertSee('Turn your camera on to continue');
     }
 
     public function test_alerts_stay_informational_by_default(): void

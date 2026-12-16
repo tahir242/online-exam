@@ -47,6 +47,10 @@ document.addEventListener('alpine:init', () => {
         tabId: null,
         camera: null,        // null (not used) | starting | ok | no_face | multiple_faces | looking_away | off
         cameraMonitor: null,
+        /** The examination requires the camera and it is off: the screen is covered until it is back. */
+        get cameraBlocked() {
+            return Boolean(config.camera?.required) && this.camera === 'off';
+        },
 
         init() {
             const data = JSON.parse(document.getElementById('exam-payload').textContent);

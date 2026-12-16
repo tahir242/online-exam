@@ -349,7 +349,7 @@ class ExamDeliveryService
     {
         $exam = $attempt->exam;
         // Camera alerts count as violations only when the examination says so (camera_counts_as_violation).
-        $cameraAlert = $exam->camera_monitoring && in_array($type, AttemptActivityEvent::CAMERA_ALERTS, true);
+        $cameraAlert = $exam->camera_monitoring && in_array($type, AttemptActivityEvent::CAMERA_COUNTED, true);
         $isViolation = in_array($type, AttemptActivityEvent::VIOLATION_TYPES, true) || ($cameraAlert && $exam->camera_counts_as_violation);
         $count = $attempt->violation_count;
 
@@ -408,7 +408,7 @@ class ExamDeliveryService
     private function applyCameraLimit(ExamAttempt $attempt, Exam $exam, AttemptActivityEvent $event, array $result): array
     {
         $limit = (int) $exam->camera_max_alerts;
-        $alerts = AttemptActivityEvent::where('exam_attempt_id', $attempt->id)->whereIn('type', AttemptActivityEvent::CAMERA_ALERTS)->count();
+        $alerts = AttemptActivityEvent::where('exam_attempt_id', $attempt->id)->whereIn('type', AttemptActivityEvent::CAMERA_COUNTED)->count();
         if ($alerts >= $limit) {
             if ($this->submit($attempt->fresh(), 'camera_alerts')) {
                 $result['action'] = 'submitted';
@@ -431,7 +431,6 @@ class ExamDeliveryService
     private static function cameraMessage(AttemptActivityEvent $event): string
     {
         return match ($event->type) {
-            'camera_unavailable' => 'Your camera is off or not available.',
             'camera_no_face' => 'The camera cannot see your face.',
             'camera_looking_away' => 'You have been looking away from the screen for a while.',
             'camera_multiple_faces' => 'The camera sees more than one face.',
@@ -444,7 +443,6 @@ class ExamDeliveryService
     private static function cameraTip(string $type): string
     {
         return match ($type) {
-            'camera_unavailable' => 'Allow the camera for this site in your browser, then press the "Camera off" button at the top of the screen to turn it on.',
             'camera_no_face' => 'Sit facing the camera, with your face in good light and not covered.',
             'camera_looking_away' => 'Keep your eyes on the examination screen. Looking at the keyboard while you type is fine.',
             'camera_multiple_faces' => 'Only you should be in view of the camera.',

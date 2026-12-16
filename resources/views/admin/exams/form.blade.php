@@ -78,34 +78,41 @@
             </div>
         </div>
 
-        <div class="card">
-            <div class="card-header"><h2 class="font-display font-semibold">Browser activity</h2><span class="text-xs text-slate-500">Tab switches, window changes and leaving full screen are recorded. A web page cannot lock the computer.</span></div>
-            <div class="card-body grid gap-5 md:grid-cols-4">
-                <x-checkbox name="require_fullscreen" label="Require full screen" :checked="$exam->require_fullscreen" class="md:col-span-4" />
-                <x-input name="violation_warning_threshold" type="number" min="1" label="Warn candidate after (events)" :value="$exam->violation_warning_threshold" :required="true" />
-                <x-input name="max_violations" type="number" min="0" label="Action after (events, 0 = never)" :value="$exam->max_violations" :required="true" />
-                <x-select name="violation_action" label="Action" :options="App\Models\Exam::VIOLATION_ACTIONS" :value="$exam->violation_action" :required="true" class="md:col-span-2" help="No candidate is disqualified automatically; auto-submission ends the attempt and is shown to invigilators." />
+        {{-- Monitoring: what is watched (browser activity, camera), then what happens (warnings, actions, camera limits) in one place. --}}
+        <div class="card" x-data="{ camera: @js((bool) old('camera_monitoring', $exam->camera_monitoring)) }">
+            <div class="card-header"><h2 class="font-display font-semibold">Monitoring</h2><span class="text-xs text-slate-500">Tab switches, window changes and leaving full screen are always recorded. A web page cannot lock the computer.</span></div>
+            <div class="card-body space-y-6">
+                <section class="grid gap-4" aria-labelledby="watch-heading">
+                    <h3 id="watch-heading" class="text-sm font-semibold text-ink">What is watched</h3>
+                    <x-checkbox name="require_fullscreen" label="Require full screen" :checked="$exam->require_fullscreen" />
+                    <x-checkbox name="camera_monitoring" label="Use the candidate's camera" :checked="$exam->camera_monitoring" x-model="camera"
+                                help="Detection runs in the candidate's browser; video is never sent or stored. Invigilators see when no face or more than one face is in view for a few seconds, and when the camera is off." />
+                    <div x-show="camera" x-cloak class="grid gap-4 border-l-2 border-slate-200 pl-4">
+                        <x-checkbox name="camera_detect_objects" label="Also report a phone, book or laptop seen by the camera"
+                                    :checked="$exam->camera_detect_objects" help="Approximate; uses more processing power on the candidate's computer." />
+                        <x-checkbox name="camera_detect_looking_away" label="Also report looking away from the screen" :checked="$exam->camera_detect_looking_away"
+                                    help="Head turned to the side, down or up for about 8 seconds, compared with the candidate's usual position. Short glances and looking at the keyboard while typing are ignored. Approximate (glasses, a low camera), so review before acting." />
+                        <x-checkbox name="camera_evidence" label="Save a photo as evidence at each camera alert" :checked="$exam->camera_evidence"
+                                    help="At most {{ config('examination.exam.camera_evidence_max') }} per candidate, stored privately and seen only by administrators and this examination's invigilators. Deleted when an invigilator dismisses the alert, and {{ config('examination.exam.camera_evidence_days') }} days after the examination ends unless confirmed into an incident." />
+                    </div>
+                </section>
+
+                <section class="grid gap-5 border-t border-line pt-5 md:grid-cols-4" aria-labelledby="rules-heading">
+                    <h3 id="rules-heading" class="text-sm font-semibold text-ink md:col-span-4">What happens</h3>
+                    <x-input name="violation_warning_threshold" type="number" min="1" label="Warn candidate after (events)" :value="$exam->violation_warning_threshold" :required="true" />
+                    <x-input name="max_violations" type="number" min="0" label="Action after (events, 0 = never)" :value="$exam->max_violations" :required="true" />
+                    <x-select name="violation_action" label="Action" :options="App\Models\Exam::VIOLATION_ACTIONS" :value="$exam->violation_action" :required="true" class="md:col-span-2"
+                              help="No candidate is disqualified automatically; auto-submission ends the attempt and is shown to invigilators." />
+                    <div x-show="camera" x-cloak class="grid gap-5 md:col-span-4 md:grid-cols-4">
+                        <x-checkbox name="camera_counts_as_violation" label="Count camera alerts as events" :checked="$exam->camera_counts_as_violation" class="md:col-span-2"
+                                    help="No face, more than one face, looking away and objects add to the events above." />
+                        <x-input name="camera_max_alerts" type="number" min="0" max="100" label="Submit after camera alerts (0 = never)" :value="$exam->camera_max_alerts ?? 0" class="md:col-span-2"
+                                 help="Separate from the events above. Detection can be wrong, so allow for mistakes." />
+                        <p class="rounded-lg bg-sky-50 px-3 py-2 text-xs text-sky-900 md:col-span-4">With either camera rule, the camera is required: candidates start only after the camera test sees them, and if the camera goes off the examination screen is covered until it is back. Camera off itself is never counted. Candidates are warned at each alert and told in the examination's help panel.</p>
+                    </div>
+                </section>
             </div>
         </div>
-
-        <div class="card" x-data="{ camera: @js((bool) old('camera_monitoring', $exam->camera_monitoring)) }">
-            <div class="card-header"><h2 class="font-display font-semibold">Camera monitoring</h2><span class="text-xs text-slate-500">Optional. Detection runs in the candidate's browser. Video is never sent or stored; photos only if you turn on evidence below.</span></div>
-            <div class="card-body grid gap-4">
-                <x-checkbox name="camera_monitoring" label="Ask candidates to turn on their camera" :checked="$exam->camera_monitoring" x-model="camera"
-                            help="Invigilators see when no face or more than one face is in view for a few seconds, and when the camera is off. Unless set below, these alerts do not count toward the activity policy and never end an attempt." />
-                <div x-show="camera" x-cloak class="grid gap-4 border-l-2 border-slate-200 pl-4">
-                    <x-checkbox name="camera_detect_objects" label="Also report a phone, book or laptop seen by the camera" :checked="$exam->camera_detect_objects"
-                                help="Detection is approximate and uses more processing power on the candidate's computer." />
-                    <x-checkbox name="camera_detect_looking_away" label="Also report looking away from the screen" :checked="$exam->camera_detect_looking_away"
-                                help="When the candidate's head stays turned to the side, down or up for about 8 seconds, compared with their own usual position. Short glances and looking at the keyboard while typing are ignored. Approximate: glasses, a low camera or a candidate who looks down to think can cause false alerts, so review before acting." />
-                    <x-checkbox name="camera_evidence" label="Save a photo as evidence when the camera raises an alert" :checked="$exam->camera_evidence"
-                                help="One still photo per alert (no face, more than one face, looking away, an object), at most {{ config('examination.exam.camera_evidence_max') }} per candidate. Candidates are told in the examination's help panel. Stored privately; only administrators and this examination's invigilators can view them. Deleted when an invigilator dismisses the alert, and {{ config('examination.exam.camera_evidence_days') }} days after the examination ends unless confirmed into an incident." />
-                    <x-checkbox name="camera_counts_as_violation" label="Count camera alerts as violations" :checked="$exam->camera_counts_as_violation"
-                                help="Each alert – including the camera being off or unavailable – adds to the violation count and follows the activity policy above (warning, flag or automatic submission). Candidates are told in the examination's help panel and warned at each alert." />
-                    <x-input name="camera_max_alerts" type="number" min="0" max="100" label="Submit the examination after this many camera alerts (0 = never)" :value="$exam->camera_max_alerts ?? 0"
-                             help="Independent of the activity policy. Candidates are warned at each alert. Detection can be wrong (for example in poor light), so choose a number that allows for mistakes; with no camera the first alert is sent at the start." class="max-w-md" />
-                </div>
-            </div>
         </div>
 
         <div class="card">

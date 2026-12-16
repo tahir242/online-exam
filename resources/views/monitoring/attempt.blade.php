@@ -33,6 +33,23 @@
                     <button class="btn-danger w-full" x-data x-confirm="End this candidate's examination now? This cannot be undone.">End attempt</button>
                 </form>
             @endif
+            @if (in_array($attempt->status, ['submitted', 'auto_submitted'], true) && auth()->user()->can('incidents.manage'))
+                @php($blocker = app(\App\Services\Monitoring\MonitoringService::class)->reopenBlocker($attempt))
+                @php($timeLeft = $attempt->deadline_at->isFuture() ? (int) ceil(now()->diffInMinutes($attempt->deadline_at)) : 0)
+                <form method="POST" action="{{ route('monitoring.reopen', $attempt) }}" class="card card-body space-y-3">
+                    @csrf
+                    <p class="font-display font-semibold">Reopen this attempt</p>
+                    @if ($blocker)
+                        <p class="text-xs text-slate-600">{{ $blocker }}</p>
+                    @else
+                        <p class="text-xs text-slate-600">For an attempt submitted by mistake. The candidate continues with their saved answers{{ $timeLeft ? ' and '.$timeLeft.' minute(s) left' : '' }}. Activity and camera alert counts are kept. An incident is recorded.</p>
+                        <x-input name="minutes" type="number" min="0" max="120" label="Extra minutes" :value="$timeLeft ? 0 : 10" :required="! $timeLeft"
+                                 :help="$timeLeft ? 'Optional.' : 'The time is over: give the candidate time to continue.'" />
+                        <x-input name="reason" label="Reason" :required="true" placeholder="e.g. submitted by mistake, confirmed by invigilator" />
+                        <button class="btn-secondary w-full" x-data x-confirm="Reopen this candidate's examination?">Reopen attempt</button>
+                    @endif
+                </form>
+            @endif
             @can('incidents.manage')
             <form method="POST" action="{{ route('monitoring.incident', $attempt->exam) }}" class="card card-body space-y-3">
                 @csrf <input type="hidden" name="exam_attempt_id" value="{{ $attempt->id }}">

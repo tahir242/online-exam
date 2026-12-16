@@ -89,6 +89,16 @@ class Exam extends Model
         return $this->staff()->wherePivot('role', 'examiner');
     }
 
+    /**
+     * A working camera is required when camera alerts affect the attempt (counted as violations or an
+     * alert limit). Candidates then start only after the camera test sees them, and while the camera is
+     * off the examination screen is covered until it is back. Camera off itself never counts.
+     */
+    public function cameraRequired(): bool
+    {
+        return $this->camera_monitoring && ($this->camera_counts_as_violation || (int) $this->camera_max_alerts > 0);
+    }
+
     /** Derived run-state from the schedule and server time. */
     public function state(?CarbonInterface $now = null): string
     {

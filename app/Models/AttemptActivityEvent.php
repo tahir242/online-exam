@@ -22,6 +22,12 @@ class AttemptActivityEvent extends Model
     /** Camera events that describe a problem to look at (the others restore the normal state). */
     public const CAMERA_ALERTS = ['camera_unavailable', 'camera_no_face', 'camera_multiple_faces', 'camera_looking_away', 'camera_object'];
 
+    /**
+     * Camera alerts that the camera policy may count (violations, alert limit). Camera off is not one of
+     * them: an examination that counts alerts requires a working camera and pauses while it is off.
+     */
+    public const CAMERA_COUNTED = ['camera_no_face', 'camera_multiple_faces', 'camera_looking_away', 'camera_object'];
+
     /** Camera alerts for which an evidence photo may be saved (camera_unavailable has no picture). */
     public const CAMERA_EVIDENCE = ['camera_no_face', 'camera_multiple_faces', 'camera_looking_away', 'camera_object'];
 
@@ -34,7 +40,7 @@ class AttemptActivityEvent extends Model
     public const LABELS = [
         'tab_hidden' => 'Switched tab / minimised', 'window_blur' => 'Left exam window',
         'fullscreen_exit' => 'Exited full screen', 'reconnected' => 'Reconnected', 'warning_shown' => 'Warning shown',
-        'started' => 'Started exam', 'resumed' => 'Resumed exam', 'submitted' => 'Submitted', 'time_extended' => 'Extra time given', 'terminated' => 'Ended by invigilator',
+        'started' => 'Started exam', 'resumed' => 'Resumed exam', 'submitted' => 'Submitted', 'time_extended' => 'Extra time given', 'reopened' => 'Reopened by invigilator', 'terminated' => 'Ended by invigilator',
         'offline' => 'Went offline', 'fullscreen_enter' => 'Entered full screen',
         'camera_on' => 'Camera on', 'camera_unavailable' => 'Camera off or unavailable', 'camera_no_face' => 'No face in camera view',
         'camera_multiple_faces' => 'More than one face in view', 'camera_looking_away' => 'Looking away from the screen', 'camera_object' => 'Object seen by camera', 'camera_restored' => 'Camera view normal again',

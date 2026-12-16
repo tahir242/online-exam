@@ -30,7 +30,7 @@ class CameraMonitoringTest extends TestCase
     {
         $student = $this->makeUser(User::ROLE_STUDENT);
         $this->register($student, $exam);
-        $this->actingAs($student)->post(route('student.exam.start', $exam), ['confirm_identity' => 1, 'agree' => 1])->assertRedirect();
+        $this->actingAs($student)->post(route('student.exam.start', $exam), ['confirm_identity' => 1, 'agree' => 1, 'camera_ready' => 1])->assertRedirect();
 
         return [$student, ExamAttempt::where('user_id', $student->id)->where('exam_id', $exam->id)->firstOrFail()];
     }

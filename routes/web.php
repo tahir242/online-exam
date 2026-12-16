@@ -228,6 +228,7 @@ Route::middleware(['auth', 'active', 'password.change', 'app.maintenance'])->gro
     Route::post('/monitoring/exams/{exam}/incidents', [MonitoringController::class, 'incident'])->name('monitoring.incident');
     Route::post('/monitoring/attempts/{attempt}/terminate', [MonitoringController::class, 'terminate'])->name('monitoring.terminate');
     Route::post('/monitoring/attempts/{attempt}/extend', [MonitoringController::class, 'extend'])->name('monitoring.extend');
+    Route::post('/monitoring/attempts/{attempt}/reopen', [MonitoringController::class, 'reopen'])->name('monitoring.reopen');
     Route::get('/invigilator', [InvigilatorController::class, 'index'])->middleware('role:invigilator')->name('invigilator.dashboard');
 
     // Evaluation

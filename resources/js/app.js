@@ -161,10 +161,13 @@ document.addEventListener('alpine:init', () => {
     /**
      * Camera test on the instructions page. With `pose` (examinations with looking-away alerts) it also
      * shows whether the candidate is facing the screen, compared with the position of the first seconds.
+     * The first time it sees exactly one face it dispatches `camera-ready`, which unlocks the start
+     * button of examinations that require a working camera.
      */
     Alpine.data('cameraCheck', (base, pose = false) => ({
         running: false,
         starting: false,
+        ready: false,
         message: '',
         stream: null,
         vision: null,
@@ -206,6 +209,10 @@ document.addEventListener('alpine:init', () => {
                 try {
                     const r = await this.vision.detect(video, { pose });
                     const n = r.faces.length;
+                    if (n === 1 && !this.ready) {
+                        this.ready = true;
+                        this.$dispatch('camera-ready');
+                    }
                     if (n !== 1) {
                         this.message = n === 0 ? 'Your face is not visible – check the light and camera position.' : 'More than one face is in view.';
                         return;

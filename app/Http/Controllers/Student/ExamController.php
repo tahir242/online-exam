@@ -36,9 +36,12 @@ class ExamController extends Controller
         $request->validate([
             'confirm_identity' => ['accepted'],
             'agree' => ['accepted'],
+            // Set by the camera test once it has seen the candidate (examinations that require the camera).
+            'camera_ready' => [$exam->cameraRequired() ? 'accepted' : 'nullable'],
         ], [
             'confirm_identity.accepted' => 'Please confirm that the details shown are yours.',
             'agree.accepted' => 'Please confirm that you have read the instructions.',
+            'camera_ready.accepted' => 'This examination needs a working camera. Run the camera test first.',
         ]);
 
         try {

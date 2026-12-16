@@ -19,7 +19,7 @@
         'heartbeat' => max(10, $heartbeat),
         'requireFullscreen' => (bool) $exam->require_fullscreen,
         'maxViolations' => (int) $exam->max_violations,
-        'camera' => $exam->camera_monitoring ? ['base' => asset('vendor/mediapipe'), 'objects' => (bool) $exam->camera_detect_objects, 'lookingAway' => (bool) $exam->camera_detect_looking_away, 'evidence' => (bool) $exam->camera_evidence] : null,
+        'camera' => $exam->camera_monitoring ? ['base' => asset('vendor/mediapipe'), 'objects' => (bool) $exam->camera_detect_objects, 'lookingAway' => (bool) $exam->camera_detect_looking_away, 'required' => $exam->cameraRequired(), 'evidence' => (bool) $exam->camera_evidence] : null,
         'finishedUrl' => route('attempt.finished', $attempt),
         'urls' => [
             'state' => route('attempt.state', $attempt), 'save' => route('attempt.save', $attempt),
@@ -265,6 +265,20 @@
                         <span x-show="!submitting">Yes, submit now</span><span x-show="submitting">Submitting…</span>
                     </button>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    {{-- Camera required but off: the examination is covered until the camera is back (the timer keeps running).
+         Camera off is never counted or submitted; the invigilator sees it. --}}
+    <div x-show="cameraBlocked" x-cloak class="fixed inset-0 z-50 grid place-items-center bg-slate-900/80 p-4" role="alertdialog" aria-modal="true" aria-labelledby="camera-off-title">
+        <div class="card w-full max-w-md">
+            <div class="card-body space-y-3 text-center">
+                <x-icon name="camera" class="mx-auto size-10 text-amber-600" />
+                <p id="camera-off-title" class="font-display text-lg font-semibold">Turn your camera on to continue</p>
+                <p class="text-sm text-slate-700">This examination needs your camera. Your answers are saved, but the time keeps running.</p>
+                <p class="rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-900">If your browser asks, choose <strong>Allow</strong>. If it does not ask, allow the camera for this site in the browser's address bar or settings, then try again.</p>
+                <button type="button" class="btn-primary" @click="startCamera()" :disabled="camera === 'starting'" x-text="camera === 'starting' ? 'Starting camera…' : 'Turn camera on'">Turn camera on</button>
             </div>
         </div>
     </div>
