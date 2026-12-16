@@ -39,7 +39,7 @@
                     'Results' => \Illuminate\Support\Str::before(\App\Models\Exam::RESULT_POLICIES[$exam->result_policy], ' –').($exam->result_publish_at ? ' · '.$F::dateTime($exam->result_publish_at) : ''),
                     'Answer review' => $exam->allow_answer_review ? 'Allowed after publication, once every sitting of the paper has closed' : 'Not allowed',
                     'Full screen' => $exam->require_fullscreen ? 'Required' : 'Not required',
-                    'Camera monitoring' => $exam->camera_monitoring ? 'On (faces'.($exam->camera_detect_objects ? ', phones, books and laptops' : '').')' : 'Off',
+                    'Camera monitoring' => $exam->camera_monitoring ? 'On (faces'.($exam->camera_detect_looking_away ? ', looking away' : '').($exam->camera_detect_objects ? ', phones, books and laptops' : '').')' : 'Off',
                     'Camera policy' => ! $exam->camera_monitoring ? null : collect([
                         $exam->camera_evidence ? 'evidence photos' : null,
                         $exam->camera_counts_as_violation ? 'alerts count as violations' : null,

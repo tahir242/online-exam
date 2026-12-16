@@ -28,13 +28,14 @@
                     {{-- Camera monitoring: explain it and let the candidate test the camera before starting. Advisory only. --}}
                     @php($consequence = $exam->camera_counts_as_violation || $exam->camera_max_alerts)
                     @php($alerts = collect(['your face is not visible', 'more than one face is in view'])
+                        ->when($exam->camera_detect_looking_away, fn ($c) => $c->push('you keep looking away from the screen'))
                         ->when($exam->camera_detect_objects, fn ($c) => $c->push('a phone, book or laptop is seen'))
                         ->when($consequence, fn ($c) => $c->push('your camera is off')))
-                    <section class="rounded-lg border border-sky-200 bg-sky-50 p-4 text-sm text-sky-950" x-data="cameraCheck(@js(asset('vendor/mediapipe')))" aria-labelledby="camera-heading">
+                    <section class="rounded-lg border border-sky-200 bg-sky-50 p-4 text-sm text-sky-950" x-data="cameraCheck(@js(asset('vendor/mediapipe')), @js((bool) $exam->camera_detect_looking_away))" aria-labelledby="camera-heading">
                         <h2 id="camera-heading" class="flex items-center gap-2 font-semibold"><x-icon name="camera" class="size-5 shrink-0" /> This examination uses your camera</h2>
                         <dl class="mt-3 space-y-2.5">
                             <div><dt class="font-medium">Alerts</dt>
-                                <dd class="text-sky-900">Raised when {{ $alerts->join(', ', ' or ') }}, for a few seconds. The invigilator sees every alert.</dd></div>
+                                <dd class="text-sky-900">Raised when {{ $alerts->join(', ', ' or ') }}, for a few seconds.{{ $exam->camera_detect_looking_away ? ' Short glances and looking at the keyboard while you type are fine.' : '' }} The invigilator sees every alert.</dd></div>
                             <div><dt class="font-medium">Photos</dt>
                                 <dd class="text-sky-900">@if ($exam->camera_evidence)<strong>One still photo is saved at each alert</strong>, as evidence. No video is recorded.@else Nothing is recorded: your camera is checked on this computer only.@endif</dd></div>
                             <div><dt class="font-medium">Effect on your examination</dt>

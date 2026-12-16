@@ -53,6 +53,7 @@ class ExamRequest extends FormRequest
             'require_fullscreen' => ['boolean'],
             'camera_monitoring' => ['boolean'],
             'camera_detect_objects' => ['boolean'],
+            'camera_detect_looking_away' => ['boolean'],
             'camera_evidence' => ['boolean'],
             'camera_counts_as_violation' => ['boolean'],
             'camera_max_alerts' => ['nullable', 'integer', 'min:0', 'max:100'],
@@ -129,10 +130,10 @@ class ExamRequest extends FormRequest
             : Format::parseLocal($d['ends_at']);
         $d['result_publish_at'] = $d['result_policy'] === 'scheduled' ? Format::parseLocal($d['result_publish_at'] ?? null) : null;
         unset($d['centers']);
-        // Object detection is part of camera monitoring and never runs on its own.
+        // Object and looking-away detection are part of camera monitoring and never run on their own.
         // So are evidence photos and the camera policy.
         $camera = (bool) ($d['camera_monitoring'] ?? false);
-        foreach (['camera_detect_objects', 'camera_evidence', 'camera_counts_as_violation'] as $key) {
+        foreach (['camera_detect_objects', 'camera_detect_looking_away', 'camera_evidence', 'camera_counts_as_violation'] as $key) {
             if (array_key_exists($key, $d)) {
                 $d[$key] = $camera && (bool) $d[$key];
             }

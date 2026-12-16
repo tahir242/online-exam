@@ -53,6 +53,7 @@
                                 @case('ok')<span class="badge-slate" title="Camera on, one face in view">Camera ✓</span>@break
                                 @case('no_face')<span class="badge-blue">Camera: no face</span>@break
                                 @case('multiple_faces')<span class="badge-blue">Camera: several faces</span>@break
+                                @case('looking_away')<span class="badge-blue">Camera: looking away</span>@break
                                 @case('off')<span class="badge-blue">Camera off</span>@break
                             @endswitch
                             @if ($r['photos'])<a href="{{ route('monitoring.attempt', $r['attempt_id']) }}#camera-evidence" class="badge-amber inline-flex items-center gap-1 hover:underline" title="Camera photos waiting for review"><x-icon name="camera" class="size-3.5" />{{ $r['photos'] }} to review</a>@endif

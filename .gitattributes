@@ -9,3 +9,4 @@
 /.github export-ignore
 *.tflite binary
 *.wasm binary
+*.task binary

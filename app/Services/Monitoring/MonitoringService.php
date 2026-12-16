@@ -89,6 +89,7 @@ class MonitoringService
                         $row['camera'] = match ($camera[$a->id] ?? null) {
                             'camera_on', 'camera_restored' => 'ok',
                             'camera_no_face' => 'no_face',
+                            'camera_looking_away' => 'looking_away',
                             'camera_multiple_faces' => 'multiple_faces',
                             default => 'off',
                         };

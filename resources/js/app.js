@@ -158,7 +158,11 @@ document.addEventListener('alpine:init', () => {
      * Asks for camera permission before the examination and shows whether one face is in view.
      * Frames are analysed on this device only; nothing is sent.
      */
-    Alpine.data('cameraCheck', (base) => ({
+    /**
+     * Camera test on the instructions page. With `pose` (examinations with looking-away alerts) it also
+     * shows whether the candidate is facing the screen, compared with the position of the first seconds.
+     */
+    Alpine.data('cameraCheck', (base, pose = false) => ({
         running: false,
         starting: false,
         message: '',
@@ -185,20 +189,42 @@ document.addEventListener('alpine:init', () => {
             video.srcObject = this.stream;
             await video.play();
             try {
-                const { Vision } = await import('./vision.js');
+                const { Vision, lookingAway, median } = await import('./vision.js');
                 this.vision = new Vision(base);
-                await this.vision.start();
+                await this.vision.start({ pose });
+                this.rule = { lookingAway, median };
             } catch (e) {
                 console.warn(e);
                 this.message = 'The camera works, but face checking is not supported in this browser.';
                 return;
             }
             this.message = 'Checking…';
+            const samples = [];
+            let usual = null;
             this.timer = setInterval(async () => {
                 if (video.readyState < 2) return;
                 try {
-                    const n = (await this.vision.detect(video)).faces.length;
-                    this.message = n === 1 ? '✓ Your face is visible.' : n === 0 ? 'Your face is not visible – check the light and camera position.' : 'More than one face is in view.';
+                    const r = await this.vision.detect(video, { pose });
+                    const n = r.faces.length;
+                    if (n !== 1) {
+                        this.message = n === 0 ? 'Your face is not visible – check the light and camera position.' : 'More than one face is in view.';
+                        return;
+                    }
+                    if (!pose || !r.pose) {
+                        this.message = '✓ Your face is visible.';
+                        return;
+                    }
+                    if (!usual) {
+                        samples.push(r.pose);
+                        this.message = '✓ Your face is visible. Look at the screen for a moment…';
+                        if (samples.length >= 3) usual = { yaw: this.rule.median(samples.map((s) => s.yaw)), pitch: this.rule.median(samples.map((s) => s.pitch)) };
+                        return;
+                    }
+                    const away = this.rule.lookingAway(r.pose, usual);
+                    const angles = `(turn ${Math.round(r.pose.yaw - usual.yaw)}°, tilt ${Math.round(r.pose.pitch - usual.pitch)}°)`;
+                    this.message = away
+                        ? `You are looking away from the screen (${away === 'sideways' ? 'to the side' : away}) ${angles}. Kept up during the examination, this raises an alert.`
+                        : `✓ Your face is visible and you are facing the screen ${angles}.`;
                 } catch (_) {}
             }, 1000);
         },

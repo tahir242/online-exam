@@ -211,6 +211,21 @@ class CameraEvidenceTest extends TestCase
         $this->actingAs($student)->get(route('student.exams'))->assertOk()->assertDontSee('evidence');
     }
 
+    public function test_looking_away_takes_a_photo_and_counts_toward_the_alert_limit(): void
+    {
+        $exam = $this->evidenceExam(['camera_detect_looking_away' => true, 'camera_max_alerts' => 2]);
+        [$student, $attempt] = $this->start($exam);
+
+        $first = $this->actingAs($student)->postJson(route('attempt.event', $attempt), ['type' => 'camera_looking_away', 'direction' => 'sideways'])
+            ->assertOk()->assertJson(['evidence' => true, 'warn' => true, 'count' => 1, 'max' => 2, 'kind' => 'camera', 'limit' => 'camera']);
+        $this->assertStringStartsWith('You have been looking away from the screen', $first->json('message'));
+        $this->assertStringContainsString('keyboard', $first->json('tip'));
+        $this->actingAs($student)->post(route('attempt.snapshot', $attempt), ['event_id' => $first->json('event_id'), 'image' => $this->photo()], ['Accept' => 'application/json'])->assertCreated();
+
+        $this->actingAs($student)->postJson(route('attempt.event', $attempt), ['type' => 'camera_looking_away', 'direction' => 'down'])->assertJson(['action' => 'submitted']);
+        $this->assertSame('camera_alerts', $attempt->fresh()->submit_reason);
+    }
+
     public function test_dismissed_photos_do_not_count_toward_the_photo_cap(): void
     {
         config(['examination.exam.camera_evidence_max' => 1]);

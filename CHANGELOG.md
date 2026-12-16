@@ -6,6 +6,9 @@ While the version is `0.x`, minor releases may contain breaking changes; they ar
 
 ## [Unreleased]
 
+### Added
+- Optional "looking away" camera alert per examination: raised when the candidate's head stays turned to the side, down or up for about 8 seconds compared with their own usual position (head angle from MediaPipe Face Landmarker, computed in the browser). Looking at the keyboard while typing is ignored. Works with evidence photos and the camera policy like the other alerts.
+
 ### Changed
 - Releases are marked as pre-releases only when the tag has a suffix (for example `v1.2.0-rc.1`); `v0.x` versions are full releases.
 

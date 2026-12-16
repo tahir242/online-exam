@@ -433,6 +433,7 @@ class ExamDeliveryService
         return match ($event->type) {
             'camera_unavailable' => 'Your camera is off or not available.',
             'camera_no_face' => 'The camera cannot see your face.',
+            'camera_looking_away' => 'You have been looking away from the screen for a while.',
             'camera_multiple_faces' => 'The camera sees more than one face.',
             'camera_object' => 'The camera saw a '.(AttemptActivityEvent::CAMERA_OBJECTS[$event->meta['label'] ?? ''] ?? 'device').'.',
             default => $event->label().'.',
@@ -445,6 +446,7 @@ class ExamDeliveryService
         return match ($type) {
             'camera_unavailable' => 'Allow the camera for this site in your browser, then press the "Camera off" button at the top of the screen to turn it on.',
             'camera_no_face' => 'Sit facing the camera, with your face in good light and not covered.',
+            'camera_looking_away' => 'Keep your eyes on the examination screen. Looking at the keyboard while you type is fine.',
             'camera_multiple_faces' => 'Only you should be in view of the camera.',
             'camera_object' => 'Put phones, books and other devices away, out of view.',
             default => '',

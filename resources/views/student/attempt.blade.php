@@ -19,7 +19,7 @@
         'heartbeat' => max(10, $heartbeat),
         'requireFullscreen' => (bool) $exam->require_fullscreen,
         'maxViolations' => (int) $exam->max_violations,
-        'camera' => $exam->camera_monitoring ? ['base' => asset('vendor/mediapipe'), 'objects' => (bool) $exam->camera_detect_objects, 'evidence' => (bool) $exam->camera_evidence] : null,
+        'camera' => $exam->camera_monitoring ? ['base' => asset('vendor/mediapipe'), 'objects' => (bool) $exam->camera_detect_objects, 'lookingAway' => (bool) $exam->camera_detect_looking_away, 'evidence' => (bool) $exam->camera_evidence] : null,
         'finishedUrl' => route('attempt.finished', $attempt),
         'urls' => [
             'state' => route('attempt.state', $attempt), 'save' => route('attempt.save', $attempt),
@@ -45,9 +45,9 @@
              on every screen size (the label is shortened on phones). When the camera is off it retries on click. --}}
         <button type="button" x-show="camera" x-cloak class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-xs font-medium enabled:hover:bg-white/25 disabled:cursor-default"
                 :disabled="camera !== 'off'" @click="startCamera()" :title="camera === 'off' ? 'Turn the camera on' : ''" aria-live="polite">
-            <span class="size-2 rounded-full" :class="{ 'bg-emerald-300': camera === 'ok', 'bg-sky-300': camera === 'starting', 'bg-amber-300': camera === 'no_face' || camera === 'multiple_faces', 'bg-slate-300': camera === 'off' }"></span>
-            <span class="hidden md:inline" x-text="{ starting: 'Starting camera…', ok: 'Camera on', no_face: 'Camera: face not visible', multiple_faces: 'Camera: more than one face', off: 'Camera off – turn on' }[camera]"></span>
-            <span class="md:hidden" x-text="{ starting: 'Camera…', ok: 'Camera on', no_face: 'No face', multiple_faces: '2+ faces', off: 'Camera off' }[camera]"></span>
+            <span class="size-2 rounded-full" :class="{ 'bg-emerald-300': camera === 'ok', 'bg-sky-300': camera === 'starting', 'bg-amber-300': camera === 'no_face' || camera === 'multiple_faces' || camera === 'looking_away', 'bg-slate-300': camera === 'off' }"></span>
+            <span class="hidden md:inline" x-text="{ starting: 'Starting camera…', ok: 'Camera on', no_face: 'Camera: face not visible', multiple_faces: 'Camera: more than one face', looking_away: 'Camera: looking away', off: 'Camera off – turn on' }[camera]"></span>
+            <span class="md:hidden" x-text="{ starting: 'Camera…', ok: 'Camera on', no_face: 'No face', multiple_faces: '2+ faces', looking_away: 'Looking away', off: 'Camera off' }[camera]"></span>
         </button>
 
         <div class="hidden items-center gap-2.5 sm:flex">

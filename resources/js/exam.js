@@ -45,7 +45,7 @@ document.addEventListener('alpine:init', () => {
         multiWindow: false,  // this attempt is open in another tab, window or device
         channel: null,
         tabId: null,
-        camera: null,        // null (not used) | starting | ok | no_face | multiple_faces | off
+        camera: null,        // null (not used) | starting | ok | no_face | multiple_faces | looking_away | off
         cameraMonitor: null,
 
         init() {
@@ -73,7 +73,7 @@ document.addEventListener('alpine:init', () => {
 
         /** Optional on-device camera monitoring (resources/js/exam-camera.js). Reports events, never images. */
         async startCamera() {
-            if (this.camera === 'starting' || ['ok', 'no_face', 'multiple_faces'].includes(this.camera)) return; // already running
+            if (this.camera === 'starting' || ['ok', 'no_face', 'multiple_faces', 'looking_away'].includes(this.camera)) return; // already running
             this.cameraMonitor?.stop();
             this.camera = 'starting';
             try {
@@ -81,6 +81,7 @@ document.addEventListener('alpine:init', () => {
                 this.cameraMonitor = await startCameraMonitor({
                     base: config.camera.base,
                     objects: config.camera.objects,
+                    lookingAway: config.camera.lookingAway,
                     evidence: config.camera.evidence,
                     report: (type, meta, photo) => this.cameraEvent(type, meta, photo),
                     onState: (state) => { this.camera = state; },

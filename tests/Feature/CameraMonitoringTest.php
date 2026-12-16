@@ -76,6 +76,34 @@ class CameraMonitoringTest extends TestCase
         $this->actingAs($student)->postJson(route('attempt.event', $attempt), ['type' => 'camera_unavailable', 'reason' => 'hacked'])->assertStatus(422);
     }
 
+    public function test_looking_away_alerts_need_the_setting_and_a_direction(): void
+    {
+        [$student, $attempt] = $this->start($this->makeExam(['camera_monitoring' => true]));
+        $this->actingAs($student)->postJson(route('attempt.event', $attempt), ['type' => 'camera_looking_away', 'direction' => 'down'])->assertStatus(422);
+
+        $exam = $this->makeExam(['camera_monitoring' => true, 'camera_detect_looking_away' => true, 'max_violations' => 1, 'violation_action' => 'auto_submit']);
+        [$student, $attempt] = $this->start($exam);
+        $this->actingAs($student)->postJson(route('attempt.event', $attempt), ['type' => 'camera_looking_away'])->assertStatus(422);
+        $this->actingAs($student)->postJson(route('attempt.event', $attempt), ['type' => 'camera_looking_away', 'direction' => 'behind'])->assertStatus(422);
+
+        // Informational by default, like the other camera alerts.
+        $this->actingAs($student)->postJson(route('attempt.event', $attempt), ['type' => 'camera_looking_away', 'direction' => 'down'])
+            ->assertOk()->assertJson(['count' => 0, 'warn' => false, 'status' => 'in_progress']);
+        $event = AttemptActivityEvent::where('exam_attempt_id', $attempt->id)->where('type', 'camera_looking_away')->sole();
+        $this->assertSame(['direction' => 'down'], $event->meta);
+        $this->assertSame('Looking away from the screen (down)', $event->label());
+
+        // Invigilators see it as the candidate's camera state.
+        Cache::put('attempt.seen.'.$attempt->id, now()->getTimestamp(), 600);
+        $monitor = app(MonitoringService::class);
+        $monitor->forget($exam);
+        $this->assertSame('looking_away', collect($monitor->snapshot($exam)['rows'])->firstWhere('user_id', $student->id)['camera']);
+        $this->actingAs($this->makeUser(User::ROLE_ADMIN))->get(route('monitoring.exam', $exam))->assertOk()->assertSee('Camera: looking away');
+
+        // Candidates are told before starting.
+        $this->actingAs($student)->get(route('student.exam.show', $exam))->assertOk()->assertSee('you keep looking away from the screen');
+    }
+
     public function test_invigilators_see_the_camera_state_and_alerts(): void
     {
         $exam = $this->makeExam(['camera_monitoring' => true]);
@@ -111,11 +139,11 @@ class CameraMonitoringTest extends TestCase
             'violation_warning_threshold' => 1, 'max_violations' => 0, 'violation_action' => 'record', 'status' => 'draft',
         ], $over);
 
-        $this->actingAs($admin)->post(route('admin.exams.store'), $form(['code' => 'CAM-1', 'camera_monitoring' => 1, 'camera_detect_objects' => 1]))->assertSessionHasNoErrors();
-        $this->assertDatabaseHas('exams', ['code' => 'CAM-1', 'camera_monitoring' => true, 'camera_detect_objects' => true]);
+        $this->actingAs($admin)->post(route('admin.exams.store'), $form(['code' => 'CAM-1', 'camera_monitoring' => 1, 'camera_detect_objects' => 1, 'camera_detect_looking_away' => 1]))->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('exams', ['code' => 'CAM-1', 'camera_monitoring' => true, 'camera_detect_objects' => true, 'camera_detect_looking_away' => true]);
 
-        $this->actingAs($admin)->post(route('admin.exams.store'), $form(['code' => 'CAM-2', 'camera_monitoring' => 0, 'camera_detect_objects' => 1]))->assertSessionHasNoErrors();
-        $this->assertDatabaseHas('exams', ['code' => 'CAM-2', 'camera_monitoring' => false, 'camera_detect_objects' => false]);
+        $this->actingAs($admin)->post(route('admin.exams.store'), $form(['code' => 'CAM-2', 'camera_monitoring' => 0, 'camera_detect_objects' => 1, 'camera_detect_looking_away' => 1]))->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('exams', ['code' => 'CAM-2', 'camera_monitoring' => false, 'camera_detect_objects' => false, 'camera_detect_looking_away' => false]);
 
         $this->actingAs($admin)->post(route('admin.exams.store'), $form(['code' => 'CAM-3', 'camera_monitoring' => 'yes please']))->assertSessionHasErrors('camera_monitoring');
     }

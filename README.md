@@ -32,7 +32,7 @@ An open-source system for running online and on-site examinations. Staff write p
 | Centres | Centres with rooms, seat capacities and staff; an examination can run at several centres |
 | Examinations | Scheduling, eligibility, candidate registration (one student, a course or an import), automatic seat allocation, attendance lists |
 | Delivery | Server-side timing, autosave with retries, offline protection, full-screen and tab-switch policies, accessible keyboard navigation |
-| Monitoring | Live view per examination with identity photos, presence, progress, flags and incidents; optional on-device camera monitoring (no face / several faces / phone seen) that never sends video, with optional evidence photos reviewed by invigilators and an optional camera violation policy |
+| Monitoring | Live view per examination with identity photos, presence, progress, flags and incidents; optional on-device camera monitoring (no face / several faces / looking away / phone seen) that never sends video, with optional evidence photos reviewed by invigilators and an optional camera violation policy |
 | Identity photos | On-device face check on upload, with a suggested face-centred crop |
 | Results | Automatic scoring of MCQs, manual marking with history, review → approval → publication, printable result statements with a verification code checked at `/verify` |
 
