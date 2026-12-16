@@ -6,6 +6,9 @@ While the version is `0.x`, minor releases may contain breaking changes; they ar
 
 ## [Unreleased]
 
+### Changed
+- Releases are marked as pre-releases only when the tag has a suffix (for example `v1.2.0-rc.1`); `v0.x` versions are full releases.
+
 ## [0.2.0] - 2026-12-16
 
 ### Added

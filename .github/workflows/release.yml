@@ -48,7 +48,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           PRERELEASE=""
-          case "$GITHUB_REF_NAME" in v0.*|*-*) PRERELEASE="--prerelease";; esac
+          # Only tags with a suffix (v1.2.0-rc.1, v1.2.0-beta) are pre-releases.
+          case "$GITHUB_REF_NAME" in *-*) PRERELEASE="--prerelease";; esac
           gh release create "$GITHUB_REF_NAME" online-exam-*.zip online-exam-*.zip.sha256 \
             --title "$GITHUB_REF_NAME" --notes-file notes.md $PRERELEASE
 
