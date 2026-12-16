@@ -8,6 +8,8 @@ use App\Models\AuditLog;
 use App\Models\ExamAttempt;
 use App\Models\ExamIncident;
 use App\Models\User;
+use App\Services\Exam\ExamRuleException;
+use App\Services\Monitoring\MonitoringService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\BuildsExams;
 use Tests\TestCase;
@@ -36,6 +38,23 @@ class ReopenAttemptTest extends TestCase
         $this->actingAs($student)->post(route('attempt.submit', $attempt))->assertOk();
 
         return [$student, $attempt->fresh(), $aq];
+    }
+
+    public function test_reopening_checks_again_under_the_attempt_lock(): void
+    {
+        [, $attempt] = $this->submitted();
+        $admin = $this->makeUser(User::ROLE_ADMIN);
+
+        // The result changes after the invigilator loaded the attempt (for example a mark saved meanwhile).
+        ExamAttempt::whereKey($attempt->id)->update(['result_status' => 'published']);
+
+        try {
+            app(MonitoringService::class)->reopen($attempt, $admin, 10, 'Submitted by mistake');
+            $this->fail('The reopening should have been refused.');
+        } catch (ExamRuleException $e) {
+            $this->assertSame('The result of this attempt has already been reviewed.', $e->getMessage());
+        }
+        $this->assertSame('submitted', $attempt->fresh()->status);
     }
 
     public function test_an_invigilator_reopens_a_submitted_attempt_and_the_candidate_continues(): void

@@ -149,6 +149,12 @@ class CameraMonitoringTest extends TestCase
         $this->assertDatabaseHas('exams', ['code' => 'CAM-2', 'camera_monitoring' => false, 'camera_detect_objects' => false, 'camera_detect_looking_away' => false]);
 
         $this->actingAs($admin)->post(route('admin.exams.store'), $form(['code' => 'CAM-3', 'camera_monitoring' => 'yes please']))->assertSessionHasErrors('camera_monitoring');
+
+        // An option left out of the request is turned off, like an unticked box.
+        $exam = Exam::where('code', 'CAM-1')->sole();
+        $this->actingAs($admin)->put(route('admin.exams.update', $exam), $form(['code' => 'CAM-1', 'paper_id' => $exam->paper_id, 'camera_monitoring' => 1, 'camera_detect_objects' => 1]))
+            ->assertSessionHasNoErrors();
+        $this->assertDatabaseHas('exams', ['code' => 'CAM-1', 'camera_detect_objects' => true, 'camera_detect_looking_away' => false]);
     }
 
     public function test_candidates_are_told_about_the_camera_before_starting(): void

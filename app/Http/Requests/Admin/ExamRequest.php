@@ -131,10 +131,9 @@ class ExamRequest extends FormRequest
         // Object and looking-away detection are part of camera monitoring and never run on their own.
         // So are evidence photos.
         $camera = (bool) ($d['camera_monitoring'] ?? false);
-        foreach (['camera_detect_objects', 'camera_detect_looking_away', 'camera_evidence'] as $key) {
-            if (array_key_exists($key, $d)) {
-                $d[$key] = $camera && (bool) $d[$key];
-            }
+        // A missing option means off, as for an unticked box.
+        foreach (['camera_monitoring', 'camera_detect_objects', 'camera_detect_looking_away', 'camera_evidence'] as $key) {
+            $d[$key] = $camera && (bool) ($d[$key] ?? false);
         }
         $d['academic_session_id'] ??= null;
         $d['course_id'] ??= null;

@@ -168,9 +168,11 @@ class MonitoringService
             throw new ExamRuleException($blocker);
         }
         DB::transaction(function () use ($attempt, $by, $minutes, $reason) {
+            // Checked again under the attempt lock: marking (ResultService::mark) takes the same lock, so a
+            // mark saved while this request waited is visible here and blocks the reopening.
             $locked = ExamAttempt::whereKey($attempt->id)->lockForUpdate()->first();
-            if (! in_array($locked->status, ['submitted', 'auto_submitted'], true)) {
-                throw new ExamRuleException('Only a submitted attempt can be reopened.');
+            if ($blocker = $this->reopenBlocker($locked)) {
+                throw new ExamRuleException($blocker);
             }
             $deadline = $minutes > 0 ? $locked->deadline_at->copy()->max(now())->addMinutes($minutes) : $locked->deadline_at;
             if ($deadline->lte(now()->addMinute())) {
