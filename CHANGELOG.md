@@ -6,6 +6,8 @@ While the version is `0.x`, minor releases may contain breaking changes; they ar
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-21
+
 ### Added
 - AI providers (Settings → AI): Ollama, OpenAI, Anthropic, Gemini and Grok, each with a base URL, encrypted API key, default model, timeout, on/off switch and connection test. All providers and both features are off by default. Further providers need one adapter class and an entry in `config/ai.php`.
 - Generate papers with AI: describe the paper in your own words and the setup (title, time, sections, question types, counts, marks, difficulty, questions per topic) is filled in for checking. Numbers the instructions do not state are pointed out, total marks are calculated, and a setup that no longer matches changed instructions must be updated or confirmed. A help button offers a template and an example for the instructions. Questions are generated in the background, checked against the requested structure and reviewed by the author, who adds the chosen ones to a new or existing draft paper. Papers still need the normal review and approval.
@@ -13,6 +15,9 @@ While the version is `0.x`, minor releases may contain breaking changes; they ar
 
 ### Changed
 - **Upgrading:** run `php artisan migrate` (one new migration, which also adds the AI providers) and restart the queue worker. Generation and suggested marks need a running worker; Settings → AI warns when none is processing the requests.
+
+### Security
+- Guzzle updated to 8.8.1 (GHSA-jxpx-53gf-mvvw: the `Proxy` request header could be used as the HTTP proxy on CLI application servers).
 
 ## [0.3.0] - 2026-12-16
 
@@ -79,7 +84,8 @@ First public release.
 - `app:install` and `app:create-admin` commands.
 - Community health files, issue/PR templates, CI and release workflows.
 
-[Unreleased]: https://github.com/tahir242/online-exam/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/tahir242/online-exam/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/tahir242/online-exam/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/tahir242/online-exam/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/tahir242/online-exam/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/tahir242/online-exam/releases/tag/v0.1.0
