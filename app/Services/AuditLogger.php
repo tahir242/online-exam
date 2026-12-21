@@ -10,7 +10,7 @@ use Illuminate\Support\Str;
 /** Writes the application audit trail (database) and mirrors it to the PSR-3 "audit" log channel. */
 class AuditLogger
 {
-    private const REDACT = ['password', 'remember_token', 'client_secret', 'smtp_password'];
+    private const REDACT = ['password', 'remember_token', 'client_secret', 'smtp_password', 'api_key'];
 
     public function log(string $event, ?Model $subject = null, array $old = [], array $new = [], ?string $description = null, ?int $userId = null): AuditLog
     {

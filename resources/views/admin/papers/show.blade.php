@@ -20,6 +20,7 @@
         <x-slot:actions>
             <a href="{{ route('admin.papers.preview', $paper) }}" class="btn-secondary"><x-icon name="eye" class="size-4" /> Preview</a>
             @if ($editable)
+                @if ($aiGeneration)<a href="{{ route('admin.papers.ai.create', ['paper' => $paper->id]) }}" class="btn-secondary"><x-icon name="sparkles" class="size-4" /> Generate with AI</a>@endif
                 <a href="{{ route('admin.papers.edit', $paper) }}" class="btn-secondary"><x-icon name="cog" class="size-4" /> Settings</a>
             @endif
             <x-dropdown width="w-64">

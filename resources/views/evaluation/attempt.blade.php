@@ -6,13 +6,16 @@
             <h1 class="page-title">{{ $attempt->user->name }} <span class="text-base font-normal text-slate-500">{{ $attempt->user->username }}</span></h1>
             <p class="muted">Score {{ $F::marks($attempt->score) }} / {{ $F::marks($attempt->max_score) }} · {{ $attempt->pending_evaluation_count }} unmarked · {{ \App\Models\ExamAttempt::RESULT_STATUSES[$attempt->result_status] }}</p>
         </div>
-        <div class="flex gap-2">
+        <div class="flex flex-wrap gap-2">
+            @if ($aiMarking && ! $locked && $attempt->attemptQuestions->contains(fn ($aq) => $aq->awarded_marks === null && $assistant->blockedReason($aq) === null && ! ($aq->aiSuggestion?->matches($aq) && ($aq->aiSuggestion->isRunning() || $aq->aiSuggestion->status === \App\Models\AiMarkSuggestion::STATUS_READY))))
+                <form method="POST" action="{{ route('evaluation.suggest.attempt', $attempt) }}">@csrf<button class="btn-secondary"><x-icon name="sparkles" class="size-4" /> Suggest marks</button></form>
+            @endif
             <a href="?pending={{ $onlyPending ? 0 : 1 }}" class="btn-secondary">{{ $onlyPending ? 'Show all answers' : 'Show only answers needing marks' }}</a>
             @if ($nextId)<a href="{{ route('evaluation.attempt', $nextId) }}" class="btn-primary">Next candidate <x-icon name="arrow-right" class="size-4" /></a>@endif
         </div>
     </div>
     @if ($locked)<div class="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">This result is approved or published. Marks cannot be changed unless the result is re-opened on the Results page.</div>@endif
-    <div class="space-y-4">
+    <div class="space-y-4" x-data="liveRefresh">
         @foreach ($attempt->attemptQuestions as $aq)
             @php($q = $aq->question)
             @php($needs = $aq->awarded_marks === null)
@@ -42,10 +45,16 @@
                             @if ($txt)<div><p class="label">{{ $label }}</p>@if ($rich)<div class="prose-exam text-slate-700" dir="auto">@rich($txt)</div>@else<p class="whitespace-pre-line text-slate-700" dir="auto">{{ $txt }}</p>@endif</div>@endif
                         @endforeach
                         @if (! $locked && $aq->isScorable())
-                            <form method="POST" action="{{ route('evaluation.mark', $aq) }}" class="space-y-2 rounded-lg bg-slate-50 p-3">
+                            @php($suggestion = $aq->aiSuggestion?->matches($aq) ? $aq->aiSuggestion : null)
+                            <div id="suggestion-{{ $aq->id }}" class="space-y-3" data-live @if ($suggestion?->isRunning() && ! $suggestion->isStalled()) data-running @endif>
+                                @include('evaluation.partials.suggestion')
+                                {{-- Belongs to the marks form; kept here so that it arrives together with the suggestion. --}}
+                                @if ($suggestion?->status === \App\Models\AiMarkSuggestion::STATUS_READY)<input type="hidden" form="mark-{{ $aq->id }}" name="suggestion_id" value="{{ $suggestion->id }}">@endif
+                            </div>
+                            <form id="mark-{{ $aq->id }}" method="POST" action="{{ route('evaluation.mark', $aq) }}" class="space-y-2 rounded-lg bg-slate-50 p-3">
                                 @csrf @method('PUT')
                                 <div class="flex items-end gap-2">
-                                    <x-input name="marks" type="number" step="0.25" min="0" :max="(float) $aq->marks" label="Marks" :value="$aq->awarded_marks !== null ? $aq->awarded_marks + 0 : ''" :required="true" class="w-32" />
+                                    <x-input name="marks" type="number" step="0.25" min="0" :max="(float) $aq->marks" label="Marks" :value="$aq->awarded_marks !== null ? $aq->awarded_marks + 0 : ''" :required="true" class="w-32" :id="'marks-'.$aq->id" />
                                     @unless ($q->allow_partial_marks || $q->isObjective())<span class="pb-2 text-xs text-slate-500">0 or {{ $F::marks($aq->marks) }} only</span>@endunless
                                 </div>
                                 <x-textarea name="comment" label="Comment (visible to the candidate on a reviewed answer sheet)" :value="$aq->examiner_comment" rows="2" />
