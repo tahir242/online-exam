@@ -5,6 +5,7 @@
                 <a href="{{ route('admin.papers.import') }}" class="btn-secondary"><x-icon name="upload" class="size-4" /> Import from Excel</a>
             @endcan
             @can('create', App\Models\Paper::class)
+                @if ($aiGeneration)<a href="{{ route('admin.papers.ai.create') }}" class="btn-secondary"><x-icon name="sparkles" class="size-4" /> Generate with AI</a>@endif
                 <a href="{{ route('admin.papers.create') }}" class="btn-primary"><x-icon name="plus" class="size-4" /> New paper</a>
             @endcan
         </x-slot:actions>

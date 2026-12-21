@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\PaperRequest;
 use App\Models\Course;
 use App\Models\Paper;
+use App\Services\Ai\AiManager;
 use App\Services\Exam\ExamRuleException;
 use App\Services\Papers\PaperService;
 use App\Services\Papers\PaperValidator;
@@ -18,7 +19,7 @@ use Illuminate\View\View;
 /** Paper Management: list, create, details page and paper settings. */
 class PaperController extends Controller
 {
-    public function __construct(private PaperService $papers, private PaperValidator $validator) {}
+    public function __construct(private PaperService $papers, private PaperValidator $validator, private AiManager $ai) {}
 
     public function index(Request $request): View
     {
@@ -36,6 +37,7 @@ class PaperController extends Controller
             ->paginate((int) app(SettingsService::class)->get('general.pagination', 25))->withQueryString();
 
         return view('admin.papers.index', [
+            'aiGeneration' => $this->ai->available(AiManager::GENERATION),
             'papers' => $papers,
             'counts' => Paper::selectRaw('status, COUNT(*) n')->groupBy('status')->pluck('n', 'status'),
             'courses' => Course::orderBy('code')->get(['id', 'code', 'name'])->mapWithKeys(fn ($c) => [$c->id => $c->label()]),
@@ -75,6 +77,7 @@ class PaperController extends Controller
         $questions = $paper->questions()->with('options')->get();
 
         return view('admin.papers.show', [
+            'aiGeneration' => $this->ai->available(AiManager::GENERATION),
             'paper' => $paper,
             'stats' => $this->papers->statistics($paper, $questions),
             'problems' => $paper->status === Paper::STATUS_ARCHIVED ? [] : $this->validator->problems($paper, $questions),

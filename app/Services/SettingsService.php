@@ -113,6 +113,13 @@ class SettingsService
                 'logout_behavior' => 'local',
                 'extra_auth_params' => '',
             ],
+            'ai' => [
+                // Provider keys (ai_providers.key). Connection details and API keys live in that table.
+                'generation_enabled' => false,
+                'generation_provider' => '',
+                'marking_enabled' => false,
+                'marking_provider' => '',
+            ],
             'exam' => [
                 'heartbeat_seconds' => config('examination.exam.heartbeat_seconds', 30),
                 'default_duration_minutes' => config('examination.exam.default_duration_minutes', 60),

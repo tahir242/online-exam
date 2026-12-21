@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AiProvider;
+use App\Services\Ai\AiManager;
 use App\Services\AuditLogger;
 use App\Services\Auth\OidcClient;
 use App\Services\MailService;
@@ -31,6 +33,7 @@ class SettingsController extends Controller
         'oidc' => 'Single sign-on (OIDC)',
         'redis' => 'Redis',
         'exam' => 'Examination defaults',
+        'ai' => 'AI',
     ];
 
     public const ASSETS = ['logo_path' => 'logo', 'login_logo_path' => 'login_logo', 'favicon_path' => 'favicon', 'login_background_path' => 'login_background'];
@@ -130,6 +133,12 @@ class SettingsController extends Controller
                 'default_instructions' => ['nullable', 'string', 'max:5000'],
                 'violation_warning_text' => ['required', 'string', 'max:500'],
             ],
+            'ai' => [
+                'generation_enabled' => ['boolean'],
+                'generation_provider' => ['nullable', 'required_if:generation_enabled,1', Rule::exists('ai_providers', 'key')->where('is_enabled', true)],
+                'marking_enabled' => ['boolean'],
+                'marking_provider' => ['nullable', 'required_if:marking_enabled,1', Rule::exists('ai_providers', 'key')->where('is_enabled', true)],
+            ],
             default => abort(404),
         };
     }
@@ -158,6 +167,8 @@ class SettingsController extends Controller
             'group' => $group, 'groups' => self::GROUPS, 'v' => $values, 'secrets' => $secrets,
             'timezones' => DateTimeZone::listIdentifiers(), 'dateFormats' => self::dateFormats(),
             'roleLabels' => Permissions::roleLabels(),
+            'aiProviders' => $group === 'ai' ? AiProvider::orderBy('id')->get() : null,
+            'workerStopped' => $group === 'ai' && app(AiManager::class)->workerStopped(),
             'redisActive' => ['cache' => config('cache.default'), 'queue' => config('queue.default'), 'session' => config('session.driver')],
         ]);
     }
@@ -170,6 +181,8 @@ class SettingsController extends Controller
             'scopes.regex' => 'Scopes must include "openid".',
             'extra_auth_params.regex' => 'Use query-string format, e.g. prompt=login&hd=example.org.',
             'color_*.regex' => 'Enter a colour as #RRGGBB.',
+            '*_provider.required_if' => 'Choose the provider to use.',
+            '*_provider.exists' => 'Choose a provider that is switched on.',
         ]);
         $before = $this->settings->group($group);
 

@@ -58,6 +58,7 @@ final class Navigation
                 ['label' => 'Email', 'route' => 'admin.settings.edit', 'params' => ['mail'], 'active' => ['admin.settings.*'], 'activeParam' => 'mail', 'icon' => 'mail', 'show' => $can('settings.manage')],
                 ['label' => 'Redis', 'route' => 'admin.settings.edit', 'params' => ['redis'], 'active' => ['admin.settings.*'], 'activeParam' => 'redis', 'icon' => 'server', 'show' => $can('settings.manage')],
                 ['label' => 'OpenID Connect', 'route' => 'admin.settings.edit', 'params' => ['oidc'], 'active' => ['admin.settings.*'], 'activeParam' => 'oidc', 'icon' => 'lock', 'show' => $can('settings.manage')],
+                ['label' => 'AI', 'route' => 'admin.settings.edit', 'params' => ['ai'], 'active' => ['admin.settings.*'], 'activeParam' => 'ai', 'icon' => 'sparkles', 'show' => $can('settings.manage')],
                 ['label' => 'System health', 'route' => 'admin.system.health', 'active' => ['admin.system.health'], 'icon' => 'signal', 'show' => $can('system.health')],
                 ['label' => 'Artisan commands', 'route' => 'admin.system.commands', 'active' => ['admin.system.commands*'], 'icon' => 'terminal', 'show' => $can('system.artisan')],
                 ['label' => 'Audit log', 'route' => 'admin.audit.index', 'active' => ['admin.audit.*'], 'icon' => 'shield', 'show' => $can('audit.view')],

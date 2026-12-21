@@ -64,6 +64,7 @@ In another terminal run `php artisan queue:work` and `php artisan schedule:work`
 | [docs/database.md](docs/database.md) | Database design and its main rules |
 | [docs/architecture.md](docs/architecture.md) | Structure of the code, examination integrity and monitoring |
 | [docs/paper-workbook.md](docs/paper-workbook.md) | The Excel format for importing and exporting papers |
+| [docs/responsible-ai.md](docs/responsible-ai.md) | How generative AI is used, human oversight, records and the EU AI Act |
 | [docs/third-party.md](docs/third-party.md) | Libraries used and their licences |
 | [docs/archiving.md](docs/archiving.md) | Long-term preservation: GitHub Archive Program, Software Heritage, Internet Archive |
 | [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) · [SUPPORT.md](SUPPORT.md) | How to contribute, report a vulnerability or get help |

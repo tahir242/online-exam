@@ -59,14 +59,20 @@ final class RichText
         }
         // Plain text (e.g. from an Excel import) is wrapped into paragraphs.
         if (! preg_match('/<[a-z][\s\S]*>/i', $html)) {
-            $html = collect(preg_split('/\R{2,}/', $html))
-                ->map(fn ($p) => '<p>'.nl2br(e(trim($p)), false).'</p>')->implode('');
+            $html = self::fromPlainText($html);
         }
         $clean = self::sanitizer()->sanitize($html);
         // Images whose src is not our media route are dropped.
         $clean = preg_replace('#<img(?![^>]*src="/media/)[^>]*>#i', '', $clean);
 
         return self::isBlank($clean) ? null : $clean;
+    }
+
+    /** Plain text as HTML paragraphs. Everything is escaped, so "a<b" stays text. */
+    public static function fromPlainText(?string $text): string
+    {
+        return collect(preg_split('/\R{2,}/', trim((string) $text)))
+            ->map(fn ($p) => '<p>'.nl2br(e(trim($p)), false).'</p>')->implode('');
     }
 
     /** True when the HTML contains no text and no image/table. */

@@ -6,6 +6,14 @@ While the version is `0.x`, minor releases may contain breaking changes; they ar
 
 ## [Unreleased]
 
+### Added
+- AI providers (Settings → AI): Ollama, OpenAI, Anthropic, Gemini and Grok, each with a base URL, encrypted API key, default model, timeout, on/off switch and connection test. All providers and both features are off by default. Further providers need one adapter class and an entry in `config/ai.php`.
+- Generate papers with AI: describe the paper in your own words and the setup (title, time, sections, question types, counts, marks, difficulty, questions per topic) is filled in for checking. Numbers the instructions do not state are pointed out, total marks are calculated, and a setup that no longer matches changed instructions must be updated or confirmed. A help button offers a template and an example for the instructions. Questions are generated in the background, checked against the requested structure and reviewed by the author, who adds the chosen ones to a new or existing draft paper. Papers still need the normal review and approval.
+- Suggested marks for written answers, with confidence, rationale and marks per criterion. Suggestions never change a score: an examiner accepts, changes or dismisses them. Each criterion quotes the answer; marks whose quotation is not in the answer are flagged, for example when a candidate writes instructions to the AI. The candidate's name, username and registration number are not sent to the provider.
+
+### Changed
+- **Upgrading:** run `php artisan migrate` (one new migration, which also adds the AI providers) and restart the queue worker. Generation and suggested marks need a running worker; Settings → AI warns when none is processing the requests.
+
 ## [0.3.0] - 2026-12-16
 
 ### Added

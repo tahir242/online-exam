@@ -121,6 +121,42 @@ document.addEventListener('alpine:init', () => {
     /**
      * Client-side paging of a list that is already on the page: rows call shows(i) with their position.
      */
+    /**
+     * Refreshes the parts of a page that wait for background work: elements with data-live and an id are
+     * replaced by their current version while they have data-running. The rest, such as marks being
+     * typed, is left alone.
+     */
+    Alpine.data('liveRefresh', (seconds = 5) => ({
+        timer: null,
+
+        init() {
+            this.timer = setInterval(() => this.refresh(), seconds * 1000);
+        },
+
+        destroy() {
+            clearInterval(this.timer);
+        },
+
+        async refresh() {
+            const waiting = [...document.querySelectorAll('[data-live][data-running]')];
+            if (!waiting.length) return clearInterval(this.timer);
+            if (document.hidden) return;
+            try {
+                const response = await fetch(window.location.href, { headers: { Accept: 'text/html' } });
+                if (!response.ok || response.redirected) return;
+                const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+                for (const el of waiting) {
+                    const fresh = page.getElementById(el.id);
+                    if (!fresh || el.contains(document.activeElement)) continue;
+                    el.innerHTML = fresh.innerHTML;
+                    el.toggleAttribute('data-running', fresh.hasAttribute('data-running'));
+                }
+            } catch (e) {
+                // Offline for a moment: the next round tries again.
+            }
+        },
+    }));
+
     Alpine.data('pager', (total, size = 20) => ({
         page: 1,
         total,

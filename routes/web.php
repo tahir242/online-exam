@@ -146,6 +146,17 @@ Route::middleware(['auth', 'active', 'password.change', 'app.maintenance'])->gro
             Route::post('import/{transfer}', 'process')->name('import.process');
             Route::get('{paper}/export/{variant}', 'export')->whereIn('variant', ['complete', 'questions', 'answer_key', 'marks'])->name('export');
         });
+        Route::controller(Admin\PaperGenerationController::class)->prefix('papers/ai')->name('papers.ai.')->group(function () {
+            Route::get('/', 'create')->name('create');
+            Route::post('/', 'store')->middleware('throttle:10,1')->name('store');
+            Route::post('plans', 'plan')->middleware('throttle:10,1')->name('plan');
+            Route::get('plans/{plan}', 'planStatus')->whereUuid('plan')->name('plan.status');
+            Route::get('{draft}', 'show')->name('show');
+            Route::get('{draft}/status', 'status')->name('status');
+            Route::post('{draft}/resume', 'resume')->middleware('throttle:10,1')->name('resume');
+            Route::post('{draft}/apply', 'apply')->name('apply');
+            Route::delete('{draft}', 'destroy')->name('destroy');
+        });
         Route::resource('papers', Admin\PaperController::class);
         Route::controller(Admin\PaperWorkflowController::class)->prefix('papers/{paper}')->name('papers.')->group(function () {
             Route::get('preview', 'preview')->name('preview');
@@ -210,6 +221,8 @@ Route::middleware(['auth', 'active', 'password.change', 'app.maintenance'])->gro
             Route::post('settings/mail/test', [Admin\SettingsController::class, 'testMail'])->name('settings.mail.test');
             Route::post('settings/redis/test', [Admin\SettingsController::class, 'testRedis'])->name('settings.redis.test');
             Route::post('settings/oidc/test', [Admin\SettingsController::class, 'testOidc'])->name('settings.oidc.test');
+            Route::put('settings/ai/providers/{provider:key}', [Admin\AiProviderController::class, 'update'])->name('settings.ai.update');
+            Route::post('settings/ai/providers/{provider:key}/test', [Admin\AiProviderController::class, 'test'])->middleware('throttle:20,1')->name('settings.ai.test');
         });
         Route::middleware('can:system.health')->get('system/health', [Admin\SystemController::class, 'health'])->name('system.health');
         Route::middleware('can:system.artisan')->group(function () {
@@ -238,6 +251,13 @@ Route::middleware(['auth', 'active', 'password.change', 'app.maintenance'])->gro
         Route::get('/exams/{exam}', 'exam')->name('exam');
         Route::get('/attempts/{attempt}', 'attempt')->name('attempt');
         Route::put('/answers/{attemptQuestion}', 'mark')->name('mark');
+        // AI suggestions only prepare marks; examiners save them through evaluation.mark.
+        Route::middleware('throttle:30,1')->group(function () {
+            Route::post('/exams/{exam}/suggestions', 'suggestForExam')->name('suggest.exam');
+            Route::post('/attempts/{attempt}/suggestions', 'suggestForAttempt')->name('suggest.attempt');
+            Route::post('/answers/{attemptQuestion}/suggestions', 'suggestForAnswer')->name('suggest.answer');
+        });
+        Route::post('/suggestions/{suggestion}/dismiss', 'dismissSuggestion')->name('suggestions.dismiss');
     });
 
     // Results
