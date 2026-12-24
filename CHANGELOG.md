@@ -6,6 +6,9 @@ While the version is `0.x`, minor releases may contain breaking changes; they ar
 
 ## [Unreleased]
 
+### Security
+- OpenSpout updated to 5.16.2 (GHSA-84qc-g7hh-cwgg: a crafted XLSX or ODS file could exhaust memory) and league/commonmark to 2.11.2 (GHSA-3jp3-hwvj-8g9p: crafted Markdown could exhaust memory).
+
 ## [0.4.0] - 2026-12-21
 
 ### Added
