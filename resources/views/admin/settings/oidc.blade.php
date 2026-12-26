@@ -39,7 +39,8 @@
                 <x-input name="claim_email" label="E-mail claim" :value="$v['claim_email']" :required="true" />
                 <x-input name="claim_name" label="Name claim" :value="$v['claim_name']" :required="true" />
                 <x-input name="claim_username" label="Username claim" :value="$v['claim_username']" :required="true" />
-                <x-checkbox name="auto_link" label="Link to an existing account with the same verified e-mail or username" :checked="$v['auto_link']" class="sm:col-span-2" />
+                <x-checkbox name="auto_link" label="Link to an existing account with the same e-mail" :checked="$v['auto_link']" class="sm:col-span-2" />
+                <x-checkbox name="auto_link_username" label="Also link by username when no e-mail matches" :checked="$v['auto_link_username']" class="sm:col-span-2" help="Only turn this on when the provider's administrators assign usernames and they mean the same person here. If people can choose their username, they could take over any account, including an administrator's." />
                 <x-checkbox name="auto_create" label="Create accounts automatically for unknown users" :checked="$v['auto_create']" class="sm:col-span-2" help="Off by default. When off, only users who already have an account can sign in." />
                 <x-select name="default_role" label="Role for automatically created accounts" :options="array_intersect_key($roleLabels, array_flip(['student', 'invigilator', 'examiner']))" :value="$v['default_role']" :required="true" />
                 <x-select name="logout_behavior" label="Sign-out" :options="['local' => 'Sign out of this system only', 'provider' => 'Also sign out at the provider']" :value="$v['logout_behavior']" :required="true" />

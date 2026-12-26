@@ -14,6 +14,7 @@ While the version is `0.x`, minor releases may contain breaking changes; they ar
 - GitHub source archives include `.github`, so the CI and Dependabot configuration is no longer missing from them.
 
 ### Security
+- Single sign-on links an existing account by username only when the new setting *Also link by username* is on (off by default). A provider that lets people choose their username could otherwise give them someone else's account, including an administrator's. **Upgrading:** accounts that are already linked keep working. If your provider's administrators assign the usernames, turn the setting on under Settings → Single sign-on. To review earlier links, look for `auth.oidc_linked` in the audit log.
 - OpenSpout updated to 5.16.2 (GHSA-84qc-g7hh-cwgg: a crafted XLSX or ODS file could exhaust memory) and league/commonmark to 2.11.2 (GHSA-3jp3-hwvj-8g9p: crafted Markdown could exhaust memory).
 - Predis updated to 3.8.2 (GHSA-694h-p8j6-pw4j: TLS settings were not applied to discovered cluster and replication nodes).
 

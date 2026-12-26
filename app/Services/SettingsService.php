@@ -108,6 +108,7 @@ class SettingsService
                 'claim_name' => 'name',
                 'claim_username' => 'preferred_username',
                 'auto_link' => true,
+                'auto_link_username' => false,
                 'auto_create' => false,
                 'default_role' => 'student',
                 'logout_behavior' => 'local',

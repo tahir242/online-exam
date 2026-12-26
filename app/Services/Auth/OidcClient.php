@@ -274,7 +274,8 @@ class OidcClient
             if ($email && $emailVerified !== false && $emailVerified !== 'false') {
                 $candidate = User::where('email', $email)->first();
             }
-            if (! $candidate && $username) {
+            // Opt-in: where people choose their own username, this would hand them someone else's account.
+            if (! $candidate && $username && $c['auto_link_username']) {
                 $candidate = User::where('username', $username)->first();
             }
             if ($candidate && $candidate->oidc_subject === null) {

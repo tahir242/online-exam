@@ -130,6 +130,37 @@ class OidcLoginTest extends TestCase
         $this->assertRejected('inactive');
     }
 
+    /** @param array<string, mixed> $claims */
+    #[DataProvider('unprovenIdentities')]
+    public function test_an_unproven_identity_is_never_linked_to_an_account(array $claims): void
+    {
+        $admin = $this->makeUser(User::ROLE_SUPER_ADMIN, ['username' => 'admin', 'email' => 'admin@example.test']);
+        $this->finishFlow($this->startFlow(), $claims);
+
+        $this->assertRejected('no_account');
+        $this->assertNull($admin->fresh()->oidc_subject);
+    }
+
+    /** @return array<string, array{array<string, mixed>}> */
+    public static function unprovenIdentities(): array
+    {
+        return [
+            'same username, other e-mail' => [['preferred_username' => 'admin']],
+            'same username, no e-mail' => [['preferred_username' => 'admin', 'email' => null]],
+            'unverified e-mail' => [['email' => 'admin@example.test', 'email_verified' => 'false']],
+        ];
+    }
+
+    public function test_usernames_link_accounts_only_when_the_setting_is_on(): void
+    {
+        $this->configure(['auto_link_username' => true]);
+        $student = $this->makeUser(User::ROLE_STUDENT, ['username' => 'sara', 'email' => 'other@example.test']);
+        $this->finishFlow($this->startFlow(), ['email_verified' => false])->assertRedirect(route('student.dashboard'));
+
+        $this->assertAuthenticatedAs($student);
+        $this->assertSame('subject-1', $student->fresh()->oidc_subject);
+    }
+
     public function test_provisioned_accounts_never_get_an_administrative_role(): void
     {
         $this->configure(['auto_create' => true, 'default_role' => User::ROLE_SUPER_ADMIN]);
