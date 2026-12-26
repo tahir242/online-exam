@@ -10,6 +10,7 @@ While the version is `0.x`, minor releases may contain breaking changes; they ar
 - Docker Compose set-up for development and demonstration (`docker compose up --build`) and for running the tests (`docker compose run --build --rm test`).
 
 ### Fixed
+- `php artisan app:install` no longer stops with "There is no role named `super-admin`" on an empty database.
 - GitHub source archives include `.github`, so the CI and Dependabot configuration is no longer missing from them.
 
 ### Security

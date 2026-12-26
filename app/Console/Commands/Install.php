@@ -40,7 +40,7 @@ class Install extends Command
 
         $this->components->task('Running database migrations', fn () => $this->callSilently('migrate', ['--force' => true]) === 0);
 
-        if (User::role(User::ROLE_SUPER_ADMIN)->exists()) {
+        if (User::whereRelation('roles', 'name', User::ROLE_SUPER_ADMIN)->exists()) { // role() throws before the roles exist
             $this->components->warn('A super administrator already exists; no account was created. Use "php artisan app:create-admin" to add another.');
         } else {
             $this->components->info('Create the first super administrator');
