@@ -25,7 +25,8 @@ COPY --from=assets /app/public/build public/build
 COPY --from=assets /app/public/vendor/mediapipe/wasm public/vendor/mediapipe/wasm
 RUN cp .env.example .env \
     && composer dump-autoload --optimize \
-    && chown -R www-data:www-data storage bootstrap/cache
+    && chown -R www-data:www-data storage bootstrap/cache \
+    && chown www-data:www-data . # PHPUnit writes its result cache here
 USER www-data
 EXPOSE 8000
 ENTRYPOINT ["sh", "/app/scripts/docker-entrypoint.sh"]
