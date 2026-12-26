@@ -4,7 +4,7 @@ How this examination system uses generative AI, what people decide, what is reco
 
 | | |
 |---|---|
-| Describes | Version 0.4.0, 21 December 2026 (see the [changelog](../CHANGELOG.md)) |
+| Describes | Version 0.5.0, 26 December 2026 (see the [changelog](../CHANGELOG.md)) |
 | Audience | Examination management, examiners, paper authors, data protection and legal staff |
 | Legal status | Technical documentation. It is not legal advice, a conformity assessment or a declaration of compliance. |
 
