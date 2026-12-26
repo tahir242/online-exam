@@ -54,6 +54,16 @@ php artisan serve
 
 In another terminal run `php artisan queue:work` and `php artisan schedule:work`.
 
+### With Docker
+
+Needs only Docker with Compose. This starts the application with demonstration data, its database, the queue worker and the scheduler at <http://localhost:8000>:
+
+```bash
+docker compose up --build
+```
+
+`docker compose down --volumes` stops it and deletes its data. The containers are for development and demonstration, not production.
+
 ## Documentation
 
 | Document | Contents |
@@ -77,6 +87,8 @@ Create an empty test database named `online_exam_test` (see `phpunit.xml`; set `
 php artisan test              # unit + feature tests
 vendor/bin/pint --test        # code style
 ```
+
+Or run the tests with Docker, with no PHP or database of your own: `docker compose run --build --rm test`.
 
 Unit tests in `tests/Unit` need no database. `tests/Feature/RouteSmokeTest.php` opens every page as every role against the demo data.
 

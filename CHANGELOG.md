@@ -6,6 +6,9 @@ While the version is `0.x`, minor releases may contain breaking changes; they ar
 
 ## [Unreleased]
 
+### Added
+- Docker Compose set-up for development and demonstration (`docker compose up --build`) and for running the tests (`docker compose run --build --rm test`).
+
 ### Fixed
 - GitHub source archives include `.github`, so the CI and Dependabot configuration is no longer missing from them.
 
