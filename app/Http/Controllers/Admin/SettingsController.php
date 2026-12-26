@@ -122,6 +122,7 @@ class SettingsController extends Controller
                 'claim_name' => ['required', 'string', 'max:100'],
                 'claim_username' => ['required', 'string', 'max:100'],
                 'auto_link' => ['boolean'],
+                'auto_link_username' => ['boolean'],
                 'auto_create' => ['boolean'],
                 'default_role' => ['required', Rule::in(['student', 'invigilator', 'examiner'])],
                 'logout_behavior' => ['required', 'in:local,provider'],

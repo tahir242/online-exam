@@ -30,7 +30,7 @@ jobs:
           npm ci && npm run build
           rm -rf node_modules
           NAME="online-exam-${GITHUB_REF_NAME}"
-          git archive --format=tar --prefix="$NAME/" HEAD | tar -x
+          git archive --format=tar --prefix="$NAME/" HEAD -- . ':(exclude).github' | tar -x
           cp -r vendor "$NAME/"
           cp -r public/build "$NAME/public/"
           mkdir -p "$NAME/public/vendor/mediapipe" && cp -r public/vendor/mediapipe/wasm "$NAME/public/vendor/mediapipe/"

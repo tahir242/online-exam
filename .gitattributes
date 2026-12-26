@@ -6,7 +6,6 @@
 *.md diff=markdown
 *.php diff=php
 
-/.github export-ignore
 *.tflite binary
 *.wasm binary
 *.task binary

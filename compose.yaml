@@ -1,0 +1,84 @@
+# Local demonstration and tests only: demo accounts, debug mode and fixed database passwords.
+#   docker compose up --build            http://localhost:8000
+#   docker compose run --build --rm test
+x-app: &app
+    build: .
+    image: online-exam-dev
+    environment: &environment
+        DB_HOST: db
+        DB_PASSWORD: secret
+    volumes:
+        - storage:/app/storage
+
+services:
+    app:
+        <<: *app
+        command: sh -c "php artisan app:install --demo --no-interaction --username=admin --name=Administrator && exec php artisan serve --host=0.0.0.0 --no-reload"
+        ports:
+            - "127.0.0.1:8000:8000"
+        depends_on:
+            db:
+                condition: service_healthy
+        healthcheck:
+            test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/up"]
+            interval: 5s
+            timeout: 5s
+            retries: 60
+
+    queue:
+        <<: *app
+        command: php artisan queue:work --tries=3
+        restart: unless-stopped
+        depends_on:
+            app:
+                condition: service_healthy
+
+    scheduler:
+        <<: *app
+        command: php artisan schedule:work
+        restart: unless-stopped
+        depends_on:
+            app:
+                condition: service_healthy
+
+    db:
+        image: mariadb:11.4
+        environment: &database
+            MARIADB_RANDOM_ROOT_PASSWORD: "1"
+            MARIADB_DATABASE: online_exam
+            MARIADB_USER: online_exam
+            MARIADB_PASSWORD: secret
+        volumes:
+            - database:/var/lib/mysql
+        healthcheck: &database-health
+            test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+            interval: 5s
+            timeout: 5s
+            retries: 30
+
+    test:
+        profiles: [test]
+        build: .
+        image: online-exam-dev
+        environment:
+            <<: *environment
+            DB_HOST: db-test
+        command: php artisan test
+        depends_on:
+            db-test:
+                condition: service_healthy
+
+    # Separate and in memory: the tests empty their database.
+    db-test:
+        profiles: [test]
+        image: mariadb:11.4
+        environment:
+            <<: *database
+            MARIADB_DATABASE: online_exam_test
+        tmpfs:
+            - /var/lib/mysql
+        healthcheck: *database-health
+
+volumes:
+    storage:
+    database:

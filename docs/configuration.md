@@ -39,7 +39,7 @@ Run `php artisan optimize` after changing `.env` in production. It caches the co
 | Examinations | Heartbeat interval, default duration, default instructions, the warning shown when a candidate leaves the window |
 | Mail | SMTP host, port, encryption, user and password, sender, e-mail templates, with a test button |
 | Redis | Host, port and password, with a test button. Choose whether Redis serves the cache, queue and sessions; the database drivers are used again if Redis is unreachable. |
-| Single sign-on | OpenID Connect issuer, client ID and secret, claim mapping, and whether unknown users may be created (off by default) |
+| Single sign-on | OpenID Connect issuer, client ID and secret, claim mapping, whether existing accounts are linked by e-mail (on by default) or also by username (off by default; only for providers whose administrators assign usernames), and whether unknown users may be created (off by default) |
 
 ## Examination settings: camera monitoring
 
