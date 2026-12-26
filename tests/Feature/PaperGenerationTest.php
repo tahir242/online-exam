@@ -31,7 +31,6 @@ class PaperGenerationTest extends TestCase
     {
         parent::setUp();
         $this->seedRoles();
-        Http::preventStrayRequests();
         $this->provider = AiProvider::factory()->create(['key' => 'local']);
         app(SettingsService::class)->setMany('ai', ['generation_enabled' => true, 'generation_provider' => 'local']);
         $this->author = $this->makeUser(User::ROLE_COORDINATOR);

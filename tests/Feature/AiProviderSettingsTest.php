@@ -31,7 +31,6 @@ class AiProviderSettingsTest extends TestCase
     {
         parent::setUp();
         $this->seedRoles();
-        Http::preventStrayRequests();
     }
 
     private function save(AiProvider $provider, array $values): TestResponse

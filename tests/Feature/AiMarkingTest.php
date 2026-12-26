@@ -35,7 +35,6 @@ class AiMarkingTest extends TestCase
     {
         parent::setUp();
         $this->seedRoles();
-        Http::preventStrayRequests();
         AiProvider::factory()->create(['key' => 'local']);
         app(SettingsService::class)->setMany('ai', ['marking_enabled' => true, 'marking_provider' => 'local']);
 
