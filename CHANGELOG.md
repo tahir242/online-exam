@@ -14,6 +14,7 @@ While the version is `0.x`, minor releases may contain breaking changes; they ar
 
 ### Security
 - OpenSpout updated to 5.16.2 (GHSA-84qc-g7hh-cwgg: a crafted XLSX or ODS file could exhaust memory) and league/commonmark to 2.11.2 (GHSA-3jp3-hwvj-8g9p: crafted Markdown could exhaust memory).
+- Predis updated to 3.8.2 (GHSA-694h-p8j6-pw4j: TLS settings were not applied to discovered cluster and replication nodes).
 
 ## [0.4.0] - 2026-12-21
 
