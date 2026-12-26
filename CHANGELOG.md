@@ -6,15 +6,20 @@ While the version is `0.x`, minor releases may contain breaking changes; they ar
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-26
+
 ### Added
 - Docker Compose set-up for development and demonstration (`docker compose up --build`) and for running the tests (`docker compose run --build --rm test`).
+
+### Changed
+- Single sign-on no longer links existing accounts by username unless *Also link by username* is turned on. **Upgrading:** accounts that are already linked keep working. If your provider's administrators assign the usernames, turn the setting on under Settings → Single sign-on. To review earlier links, look for `auth.oidc_linked` in the audit log.
 
 ### Fixed
 - `php artisan app:install` no longer stops with "There is no role named `super-admin`" on an empty database.
 - GitHub source archives include `.github`, so the CI and Dependabot configuration is no longer missing from them.
 
 ### Security
-- Single sign-on links an existing account by username only when the new setting *Also link by username* is on (off by default). A provider that lets people choose their username could otherwise give them someone else's account, including an administrator's. **Upgrading:** accounts that are already linked keep working. If your provider's administrators assign the usernames, turn the setting on under Settings → Single sign-on. To review earlier links, look for `auth.oidc_linked` in the audit log.
+- Single sign-on links an existing account by username only when the new setting *Also link by username* is on (off by default). A provider that lets people choose their username could otherwise give them someone else's account, including an administrator's.
 - OpenSpout updated to 5.16.2 (GHSA-84qc-g7hh-cwgg: a crafted XLSX or ODS file could exhaust memory) and league/commonmark to 2.11.2 (GHSA-3jp3-hwvj-8g9p: crafted Markdown could exhaust memory).
 - Predis updated to 3.8.2 (GHSA-694h-p8j6-pw4j: TLS settings were not applied to discovered cluster and replication nodes).
 
@@ -96,7 +101,8 @@ First public release.
 - `app:install` and `app:create-admin` commands.
 - Community health files, issue/PR templates, CI and release workflows.
 
-[Unreleased]: https://github.com/tahir242/online-exam/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/tahir242/online-exam/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/tahir242/online-exam/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/tahir242/online-exam/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/tahir242/online-exam/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/tahir242/online-exam/compare/v0.1.0...v0.2.0
