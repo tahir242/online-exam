@@ -6,6 +6,16 @@ While the version is `0.x`, minor releases may contain breaking changes; they ar
 
 ## [Unreleased]
 
+## [0.5.1] - 2027-01-01
+
+### Security
+- Livewire updated to 4.4.14 (GHSA-cj62-77f8-5j8p, critical: remote code execution through paginated components).
+- email-validator updated to 4.0.7 (GHSA-gqww-hx7q-rvqm: SMTP command injection; GHSA-8fc8-4g95-gg3h: high CPU use on long domain labels).
+- OpenSpout updated to 5.21.0 (GHSA-pq3h-25qj-3r5g, GHSA-7g7f-p94m-g5hm, GHSA-2fvc-2hc6-3v92: crafted XLSX and ODS files could exhaust memory or CPU).
+- PHPMailer updated to 7.5.3 (GHSA-p23h-7qxh-jj2j: endless loop with some character sets) and Predis to 3.9.0 (GHSA-76pm-m236-89rf: replies on persistent connections could leak between requests).
+- Laravel updated to 13.49.0, with league/commonmark 2.12.0 (GHSA-5gh6-chcf-gvwv) and Carbon 3.17.0 (GHSA-5cvh-686p-h46c, GHSA-3hfg-7jjg-93f8): denial of service through crafted text.
+- ws updated to 8.23.4 (GHSA-rx28-c24h-x234, GHSA-w7p6-25gg-jppr, GHSA-8862-65x6-997w, GHSA-25qv-j4h4-x525: denial of service). It is used only by a development tool and is not part of the release zip.
+
 ## [0.5.0] - 2026-12-26
 
 ### Added
@@ -101,7 +111,8 @@ First public release.
 - `app:install` and `app:create-admin` commands.
 - Community health files, issue/PR templates, CI and release workflows.
 
-[Unreleased]: https://github.com/tahir242/online-exam/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/tahir242/online-exam/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/tahir242/online-exam/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/tahir242/online-exam/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/tahir242/online-exam/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/tahir242/online-exam/compare/v0.2.0...v0.3.0
